@@ -1,0 +1,6 @@
+{
+  "name": "CoffeeVerse - Premium Coffee & Roastery Platform",
+  "description": "Flagship coffee e-commerce platform with customer app, admin dashboard, AI barista recommendations, real-time order tracking, and inventory management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
