@@ -89,17 +89,24 @@
     },
     "Review": {
       "title": "Review",
-      "description": "Product review submitted by a verified user.",
+      "description": "Public product or store rating and comment submitted with or without login, with admin reply support.",
       "type": "object",
       "properties": {
         "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "productName": { "type": "string", "maxLength": 160 },
         "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
-        "userName": { "type": "string", "maxLength": 120 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 600 },
         "rating": { "type": "number" },
         "comment": { "type": "string", "minLength": 1, "maxLength": 1500 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "helpfulVotes": { "type": "number" },
+        "adminReplyComment": { "type": "string", "maxLength": 1500 },
+        "adminReplyAt": { "type": "string", "maxLength": 80 },
+        "adminReplyAuthor": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["productId", "userId", "userName", "rating", "comment", "createdAt"]
+      "required": ["productId", "productName", "userId", "userName", "rating", "comment", "helpfulVotes", "createdAt", "updatedAt"]
     },
     "Coupon": {
       "title": "Coupon",

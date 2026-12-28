@@ -160,14 +160,26 @@ service cloud.firestore {
     }
 
     function isValidReview(data) {
-      return data.keys().hasAll(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt'])
-        && data.keys().hasOnly(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt'])
+      return data.keys().hasAll(['productId', 'productName', 'userId', 'userName', 'rating', 'comment', 'helpfulVotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'productId', 'productName', 'userId', 'userName', 'userAvatar',
+          'rating', 'comment', 'helpfulVotes',
+          'adminReplyComment', 'adminReplyAt', 'adminReplyAuthor',
+          'createdAt', 'updatedAt'
+        ])
         && isValidId(data.productId)
+        && isStrLen(data.productName, 1, 160)
         && isValidId(data.userId)
         && isStrLen(data.userName, 1, 120)
+        && isOptStr(data, 'userAvatar', 600)
         && data.rating is number && data.rating >= 1 && data.rating <= 5
         && isStrLen(data.comment, 1, 1500)
-        && data.createdAt is timestamp;
+        && data.helpfulVotes is number && data.helpfulVotes >= 0 && data.helpfulVotes <= 1000000
+        && isOptStr(data, 'adminReplyComment', 1500)
+        && isOptStr(data, 'adminReplyAt', 80)
+        && isOptStr(data, 'adminReplyAuthor', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidCoupon(data) {
@@ -404,18 +416,38 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if true;
-      allow create: if isValidId(reviewId) && isVerified() && isValidReview(incoming())
-        && incoming().userId == request.auth.uid
+      allow create: if isValidId(reviewId) && isValidReview(incoming())
+        && incoming().helpfulVotes == 0
+        && !('adminReplyComment' in incoming())
+        && !('adminReplyAt' in incoming())
+        && !('adminReplyAuthor' in incoming())
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/products/$(incoming().productId));
+        && incoming().updatedAt == request.time
+        && (
+          (isSignedIn() && incoming().userId == request.auth.uid)
+          || (!isSignedIn() && incoming().userId == 'guest')
+        );
       allow update: if isValidId(reviewId) && isValidReview(incoming())
         && incoming().userId == existing().userId
         && incoming().productId == existing().productId
+        && incoming().productName == existing().productName
         && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
         && (
-          (isVerified() && existing().userId == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment']))
-          || isAdmin()
+          isAdmin()
+          || (
+            isVerified() && existing().userId == request.auth.uid
+            && incoming().helpfulVotes == existing().helpfulVotes
+            && (!('adminReplyComment' in incoming()) || incoming().adminReplyComment == existing().adminReplyComment)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])
+          )
+          || (
+            incoming().rating == existing().rating
+            && incoming().comment == existing().comment
+            && incoming().userName == existing().userName
+            && incoming().helpfulVotes == existing().helpfulVotes + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['helpfulVotes', 'updatedAt'])
+          )
         );
       allow delete: if isValidId(reviewId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
     }

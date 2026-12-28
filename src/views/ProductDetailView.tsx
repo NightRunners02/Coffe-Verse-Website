@@ -3,21 +3,14 @@ import {
   Star,
   Heart,
   ShoppingBag,
-  Share2,
   QrCode,
   ArrowLeft,
-  CheckCircle,
   Flame,
-  Award,
-  MessageSquare,
-  ThumbsUp,
-  Plus,
-  Send,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { ProductCard } from "../components/ProductCard";
+import { RatingSection } from "../features/ratings/RatingSection";
 import { ProductCustomization } from "../types";
 
 export const ProductDetailView: React.FC = () => {
@@ -29,8 +22,6 @@ export const ProductDetailView: React.FC = () => {
     isInWishlist,
     toggleWishlist,
     reviews,
-    addReview,
-    voteHelpful,
     formatPrice,
   } = useApp();
 
@@ -47,31 +38,23 @@ export const ProductDetailView: React.FC = () => {
     grindSize: "Whole Bean",
   });
 
-  // Review Form state
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState("");
-
   // Share / QR Code Modal State
   const [showQrModal, setShowQrModal] = useState(false);
 
   if (!product) return null;
 
   const productReviews = reviews.filter((r) => r.productId === product.id);
+  const liveAverageRating =
+    productReviews.length > 0
+      ? productReviews.reduce((acc, r) => acc + r.rating, 0) / productReviews.length
+      : product.rating;
+  const liveReviewCount =
+    productReviews.length > 0 ? productReviews.length : product.reviewCount;
   const relatedProducts = products.filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id);
 
   const handleAddToCart = () => {
     addToCart(product, quantity, customization);
     setCurrentView("cart");
-  };
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newComment.trim()) {
-      addReview(product.id, newRating, newComment);
-      setNewComment("");
-      setShowReviewModal(false);
-    }
   };
 
   return (
@@ -154,11 +137,15 @@ export const ProductDetailView: React.FC = () => {
 
             {/* Rating & Origin */}
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs">
-              <div className="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-lg border border-amber-200/50 font-bold">
+              <button
+                type="button"
+                onClick={() => setActiveTab("reviews")}
+                className="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-lg border border-amber-200/50 font-bold hover:border-amber-400 transition-colors"
+              >
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>{product.rating.toFixed(1)}</span>
-                <span className="text-zinc-400 font-normal">({product.reviewCount} Ulasan)</span>
-              </div>
+                <span className="font-mono tabular-nums">{liveAverageRating.toFixed(1)}</span>
+                <span className="text-zinc-500 dark:text-zinc-400 font-normal">({liveReviewCount} Ulasan)</span>
+              </button>
               {product.origin && (
                 <span className="text-zinc-500 dark:text-zinc-400 font-semibold">
                   📍 Origin: <strong className="text-zinc-800 dark:text-zinc-200">{product.origin}</strong>
@@ -359,69 +346,7 @@ export const ProductDetailView: React.FC = () => {
         )}
 
         {activeTab === "reviews" && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-lg font-bold text-zinc-900 dark:text-white">Ulasan Komunitas CoffeeVerse</h4>
-                <p className="text-xs text-zinc-500">Berikan testimoni untuk pengalaman kopi Anda</p>
-              </div>
-              <button
-                onClick={() => setShowReviewModal(true)}
-                className="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                Tulis Ulasan
-              </button>
-            </div>
-
-            {/* Review List */}
-            <div className="space-y-4">
-              {productReviews.length > 0 ? (
-                productReviews.map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <img src={rev.userAvatar} alt={rev.userName} className="w-8 h-8 rounded-full object-cover" />
-                        <div>
-                          <p className="font-bold text-xs text-zinc-900 dark:text-white">{rev.userName}</p>
-                          <div className="flex items-center gap-0.5 text-amber-400 text-xs">
-                            {[...Array(5)].map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`w-3 h-3 ${i < rev.rating ? "fill-amber-400 text-amber-400" : "text-zinc-300"}`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => voteHelpful(rev.id)}
-                        className="flex items-center gap-1 text-[11px] text-zinc-500 hover:text-amber-500 bg-white dark:bg-zinc-900 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800"
-                      >
-                        <ThumbsUp className="w-3 h-3" />
-                        <span>Membantu ({rev.helpfulVotes})</span>
-                      </button>
-                    </div>
-
-                    <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">{rev.comment}</p>
-
-                    {/* Admin Reply */}
-                    {rev.adminReply && (
-                      <div className="mt-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs space-y-1">
-                        <p className="font-bold text-amber-800 dark:text-amber-300">Respon Barista Admin CoffeeVerse:</p>
-                        <p className="text-zinc-700 dark:text-zinc-300">{rev.adminReply.comment}</p>
-                      </div>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="text-xs text-zinc-500 italic">Belum ada ulasan untuk produk ini. Jadilah yang pertama memberikan review!</p>
-              )}
-            </div>
-          </div>
+          <RatingSection productId={product.id} productName={product.name} />
         )}
       </div>
 
@@ -440,58 +365,6 @@ export const ProductDetailView: React.FC = () => {
             {relatedProducts.slice(0, 4).map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
-          </div>
-        </div>
-      )}
-
-      {/* Review Submission Modal */}
-      {showReviewModal && (
-        <div className="fixed inset-0 z-50 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-zinc-900 dark:text-white text-base">Berikan Rating & Ulasan</h3>
-              <button onClick={() => setShowReviewModal(false)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleReviewSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Pilih Bintang Rating:</label>
-                <div className="flex gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      type="button"
-                      key={star}
-                      onClick={() => setNewRating(star)}
-                      className={`p-2 rounded-xl border ${newRating >= star ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-500" : "border-zinc-200 text-zinc-400"}`}
-                    >
-                      <Star className={`w-5 h-5 ${newRating >= star ? "fill-amber-400" : ""}`} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Pengalaman Kopi Anda:</label>
-                <textarea
-                  rows={4}
-                  required
-                  placeholder="Ceritakan aroma, rasa notes, hingga kecepatan pengiriman..."
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl p-3 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5"
-              >
-                <Send className="w-4 h-4" />
-                <span>Kirim Ulasan</span>
-              </button>
-            </form>
           </div>
         </div>
       )}

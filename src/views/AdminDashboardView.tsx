@@ -51,6 +51,7 @@ import {
   Pin,
   Database,
   Printer,
+  Star,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import {
@@ -59,6 +60,7 @@ import {
   DashboardChartSkeleton,
 } from "../components/SkeletonLoaders";
 import { InvoiceModal } from "../components/InvoiceModal";
+import { AdminRatingsPanel } from "../features/ratings/AdminRatingsPanel";
 import { MOCK_SYSTEM_LOGS } from "../data/mockData";
 import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost, Order, OrderStatus, CategorySlug } from "../types";
 import {
@@ -156,10 +158,11 @@ export const AdminDashboardView: React.FC = () => {
     addBlogPost,
     updateBlogPost,
     deleteBlogPost,
+    reviews = [],
   } = useApp();
 
   const [adminTab, setAdminTab] = useState<
-    "overview" | "users" | "products" | "orders" | "inventory" | "coupons" | "subscribers" | "profile" | "logs" | "cms-faq" | "cms-store" | "cms-story" | "cms-blog" | "cms-brew-guide"
+    "overview" | "users" | "products" | "orders" | "ratings" | "inventory" | "coupons" | "subscribers" | "profile" | "logs" | "cms-faq" | "cms-store" | "cms-story" | "cms-blog" | "cms-brew-guide"
   >("overview");
   const [isLoading, setIsLoading] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
@@ -814,6 +817,7 @@ export const AdminDashboardView: React.FC = () => {
           { id: "users", label: `Manajemen User (${allUsers.length})`, icon: Users },
           { id: "products", label: `Katalog Produk (${products.length})`, icon: Package },
           { id: "orders", label: `Manajemen Pesanan (${allOrders.length})`, icon: ShoppingBag },
+          { id: "ratings", label: `Rating & Ulasan (${reviews.length})`, icon: Star },
           { id: "inventory", label: `Inventaris & Peringatan (${lowStockProducts.length})`, icon: AlertTriangle },
           { id: "coupons", label: `Voucher & Promo (${coupons.length})`, icon: Tag },
           { id: "subscribers", label: `Newsletter (${newsletterSubscribers.length})`, icon: Mail },
@@ -1527,6 +1531,9 @@ export const AdminDashboardView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Rating & Ulasan Moderation Tab */}
+      {adminTab === "ratings" && <AdminRatingsPanel />}
 
       {/* Newsletter Subscribers Tab */}
       {adminTab === "subscribers" && (

@@ -18,6 +18,7 @@ import { AnimatePresence, motion } from "motion/react";
 const NAV_LINKS: { id: ViewTab; label: string }[] = [
   { id: "home", label: "Beranda" },
   { id: "menu", label: "Menu" },
+  { id: "ratings", label: "Rating" },
   { id: "ai-barista", label: "AI Barista" },
   { id: "locations", label: "Lokasi" },
   { id: "blog", label: "Blog" },

@@ -15,6 +15,7 @@ import { AdminDashboardView } from "./views/AdminDashboardView";
 import { WishlistView } from "./views/WishlistView";
 import { BlogView } from "./views/BlogView";
 import { LocationsView } from "./views/LocationsView";
+import { RatingBoardView } from "./features/ratings/RatingBoardView";
 import { UserLoginView } from "./views/UserLoginView";
 import { AdminLoginView } from "./views/AdminLoginView";
 import {
@@ -67,6 +68,8 @@ const MainContent: React.FC = () => {
         return <BlogView />;
       case "locations":
         return <LocationsView />;
+      case "ratings":
+        return <RatingBoardView />;
       default:
         return <HomeView />;
     }

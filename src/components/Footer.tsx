@@ -66,6 +66,14 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <button
+                  onClick={() => setCurrentView("ratings")}
+                  className="hover:text-amber-400 transition-colors"
+                >
+                  Rating & Ulasan
+                </button>
+              </li>
+              <li>
+                <button
                   onClick={() => setCurrentView("blog")}
                   className="hover:text-amber-400 transition-colors"
                 >

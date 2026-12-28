@@ -27,6 +27,13 @@ import {
   subscribeSitePresence,
 } from "../services/firestoreService";
 import {
+  subscribePublicReviews,
+  createReviewInFirestore,
+  replyToReviewInFirestore,
+  incrementReviewHelpfulInFirestore,
+  deleteReviewInFirestore,
+} from "../features/ratings/ratingService";
+import {
   UserProfile,
   UserStatus,
   UserActivityLog,
@@ -78,6 +85,7 @@ export type ViewTab =
   | "admin-login"
   | "blog"
   | "locations"
+  | "ratings"
   | "ai-barista"
   | "wishlist"
   | "auth-modal";
@@ -174,9 +182,16 @@ interface AppContextType {
 
   // Reviews
   reviews: Review[];
-  addReview: (productId: string, rating: number, comment: string, photos?: string[]) => void;
+  addReview: (
+    productId: string,
+    rating: number,
+    comment: string,
+    photos?: string[],
+    options?: { reviewerName?: string; productName?: string }
+  ) => void;
   adminReplyReview: (reviewId: string, replyText: string) => void;
   voteHelpful: (reviewId: string) => void;
+  deleteReview: (reviewId: string) => void;
 
   // Coupons
   coupons: Coupon[];
@@ -268,6 +283,7 @@ const VIEW_LABELS: Record<ViewTab, string> = {
   "admin-login": "Login Admin",
   blog: "Blog & Panduan Seduh",
   locations: "Lokasi Outlet & Roastery",
+  ratings: "Rating & Ulasan",
   "ai-barista": "AI Barista Sommelier",
   wishlist: "Daftar Wishlist",
   "auth-modal": "Portal Autentikasi",
@@ -770,6 +786,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubscribe();
     };
   }, [firebaseUser, role]);
+
+  // Real-time public reviews & admin replies sync (works with or without login)
+  useEffect(() => {
+    const unsubscribe = subscribePublicReviews((fsReviews) => {
+      if (fsReviews.length === 0) return;
+      setReviews((prev) => {
+        const byId = new Map<string, Review>();
+        prev.forEach((r) => byId.set(r.id, r));
+        fsReviews.forEach((fr) => {
+          const existing = byId.get(fr.id);
+          byId.set(fr.id, {
+            ...existing,
+            ...fr,
+            photos: fr.photos || existing?.photos,
+          });
+        });
+        return Array.from(byId.values()).sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      });
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Authenticated real-time listeners (User profile, Orders, Admin collections) gated on authReady && firebaseUser
   useEffect(() => {
@@ -1861,45 +1900,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Reviews
-  const addReview = (productId: string, rating: number, comment: string, photos: string[] = []) => {
+  const addReview = (
+    productId: string,
+    rating: number,
+    comment: string,
+    photos: string[] = [],
+    options?: { reviewerName?: string; productName?: string }
+  ) => {
+    const authorName = options?.reviewerName?.trim() || user?.name || "Pengunjung CoffeeVerse";
+    const resolvedProductName =
+      options?.productName?.trim() ||
+      products.find((p) => p.id === productId)?.name ||
+      (productId === "store-overall" ? "Layanan & Outlet CoffeeVerse" : "Menu CoffeeVerse");
+
     const newRev: Review = {
-      id: `rev-${Date.now()}`,
+      id: `rev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       productId,
-      userId: user?.id || "guest",
-      userName: user?.name || "Pencinta Kopi",
-      userAvatar: user?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
-      rating,
-      comment,
+      productName: resolvedProductName,
+      userId: firebaseUser?.uid || user?.id || "guest",
+      userName: authorName,
+      userAvatar:
+        user?.avatar ||
+        `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(authorName)}`,
+      rating: Math.min(5, Math.max(1, Math.round(rating))),
+      comment: comment.trim(),
       createdAt: new Date().toISOString(),
       photos,
       helpfulVotes: 0,
     };
+
     setReviews((prev) => [newRev, ...prev]);
-    if (user) logUserActivity(user.id, "ADD_REVIEW", `Memberikan ulasan bintang ${rating} pada produk`);
+    createReviewInFirestore(newRev);
+    addNotification({
+      title: "Rating Terkirim",
+      message: `Terima kasih ${authorName}, ulasan Anda untuk ${resolvedProductName} telah dipublikasikan.`,
+      type: "success",
+    });
+    if (user) {
+      logUserActivity(user.id, "ADD_REVIEW", `Memberikan rating ${newRev.rating}★ pada ${resolvedProductName}`);
+    }
     window.dispatchEvent(new Event("storage"));
   };
 
   const adminReplyReview = (reviewId: string, replyText: string) => {
+    const trimmed = replyText.trim();
+    if (!trimmed) return;
+    const authorName = user?.name || "Barista Admin CoffeeVerse";
+    const repliedAt = new Date().toISOString();
+
     setReviews((prev) =>
       prev.map((r) =>
         r.id === reviewId
           ? {
               ...r,
               adminReply: {
-                repliedAt: new Date().toISOString(),
-                comment: replyText,
+                repliedAt,
+                comment: trimmed,
+                authorName,
               },
             }
           : r
       )
     );
+    if (firebaseUser && role === "admin") {
+      replyToReviewInFirestore(reviewId, trimmed, authorName);
+    }
     window.dispatchEvent(new Event("storage"));
   };
 
   const voteHelpful = (reviewId: string) => {
+    let currentVotes = 0;
     setReviews((prev) =>
-      prev.map((r) => (r.id === reviewId ? { ...r, helpfulVotes: r.helpfulVotes + 1 } : r))
+      prev.map((r) => {
+        if (r.id === reviewId) {
+          currentVotes = r.helpfulVotes || 0;
+          return { ...r, helpfulVotes: currentVotes + 1 };
+        }
+        return r;
+      })
     );
+    incrementReviewHelpfulInFirestore(reviewId, currentVotes);
+  };
+
+  const deleteReview = (reviewId: string) => {
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    if (firebaseUser && role === "admin") {
+      deleteReviewInFirestore(reviewId);
+    }
+    window.dispatchEvent(new Event("storage"));
   };
 
   const addCoupon = (c: Coupon) => {
@@ -2262,6 +2350,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addReview,
         adminReplyReview,
         voteHelpful,
+        deleteReview,
         coupons,
         addCoupon,
         updateCoupon,
