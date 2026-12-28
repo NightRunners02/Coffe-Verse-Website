@@ -3,9 +3,28 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser
 import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL } from "../lib/firebase";
 import {
   syncFirebaseUserProfile,
-  fetchPublicCatalogSnapshot,
   seedInitialCatalogToFirestore,
   saveNewsletterToFirestore,
+  computeMemberTier,
+  saveUserProfileToFirestore,
+  adminUpdateUserInFirestore,
+  subscribeUserProfile,
+  subscribePublicCatalog,
+  subscribeOrders,
+  subscribeAdminUsers,
+  subscribeAdminNewsletter,
+  saveOrderToFirestore,
+  updateOrderStatusInFirestore,
+  saveProductToFirestore,
+  saveFaqToFirestore,
+  saveStoreToFirestore,
+  saveStoryToFirestore,
+  saveBlogToFirestore,
+  saveCouponToFirestore,
+  deleteFirestoreDoc,
+  updateUserPresenceInFirestore,
+  upsertSitePresenceInFirestore,
+  subscribeSitePresence,
 } from "../services/firestoreService";
 import {
   UserProfile,
@@ -30,6 +49,8 @@ import {
   OurStoryEvent,
   CmsAuditLog,
   BlogPost,
+  RewardPointLog,
+  SitePresence,
 } from "../types";
 import {
   MOCK_USER,
@@ -89,6 +110,7 @@ interface AppContextType {
   setUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   allUsers: UserProfile[];
   activityLogs: UserActivityLog[];
+  livePresences: SitePresence[];
   isAuthenticated: boolean;
   authReady: boolean;
   firebaseUser: FirebaseUser | null;
@@ -140,9 +162,15 @@ interface AppContextType {
     shippingAddress: Address,
     paymentMethod: Order["paymentMethod"],
     courier: string,
-    notes?: string
+    notes?: string,
+    pointsToRedeem?: number
   ) => Order;
   updateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
+  redeemRewardPointsForCoupon: (
+    pointsCost: number,
+    title: string,
+    couponTemplate: { type: Coupon["type"]; value: number; minPurchase?: number; maxDiscount?: number }
+  ) => { success: boolean; coupon?: Coupon; message: string };
 
   // Reviews
   reviews: Review[];
@@ -225,6 +253,52 @@ const saveStorage = <T,>(key: string, value: T) => {
   } catch (err) {
     console.error(`Gagal menyimpan data '${key}' ke localStorage:`, err);
   }
+};
+
+const VIEW_LABELS: Record<ViewTab, string> = {
+  home: "Beranda Utama",
+  menu: "Katalog Menu",
+  "product-detail": "Detail Produk",
+  cart: "Keranjang Belanja",
+  checkout: "Checkout Pesanan",
+  "order-tracking": "Lacak Pesanan",
+  "user-dashboard": "Dashboard Pelanggan",
+  "admin-dashboard": "Admin Control Room",
+  "user-login": "Login Pelanggan",
+  "admin-login": "Login Admin",
+  blog: "Blog & Panduan Seduh",
+  locations: "Lokasi Outlet & Roastery",
+  "ai-barista": "AI Barista Sommelier",
+  wishlist: "Daftar Wishlist",
+  "auth-modal": "Portal Autentikasi",
+};
+
+const getSessionId = (): string => {
+  try {
+    const existing = sessionStorage.getItem("coffeeverse_session_id");
+    if (existing) return existing;
+    const created = `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    sessionStorage.setItem("coffeeverse_session_id", created);
+    return created;
+  } catch {
+    return `sess-${Date.now()}`;
+  }
+};
+
+const getDeviceLabel = (): string => {
+  if (typeof navigator === "undefined") return "Web Browser";
+  const ua = navigator.userAgent || "";
+  const isMobile = /Mobile|Android|iPhone|iPad/i.test(ua);
+  const browser = /Edg/i.test(ua)
+    ? "Edge"
+    : /Chrome/i.test(ua)
+    ? "Chrome"
+    : /Firefox/i.test(ua)
+    ? "Firefox"
+    : /Safari/i.test(ua)
+    ? "Safari"
+    : "Browser";
+  return `${isMobile ? "Mobile" : "Desktop"} ${browser}`;
 };
 
 const INITIAL_FAQ_ITEMS: FaqItem[] = [
@@ -447,9 +521,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [userCarts, setUserCarts] = useState<Record<string, CartItem[]>>(() => loadStorage("coffeeverse_userCarts", { "usr-101": [] }));
   const [userWishlists, setUserWishlists] = useState<Record<string, string[]>>(() => loadStorage("coffeeverse_userWishlists", { "usr-101": ["c1", "c3"] }));
   const [activityLogs, setActivityLogs] = useState<UserActivityLog[]>(() => loadStorage("coffeeverse_activityLogs", [
-    { id: "act-1", userId: "usr-101", action: "USER_LOGIN", description: "Login dari Perangkat Mobile Chrome", timestamp: "29 Jul 2026, 18:30 WIB" },
-    { id: "act-2", userId: "usr-101", action: "PLACE_ORDER", description: "Membuat Pesanan CV-20260729-0891", timestamp: "29 Jul 2026, 14:30 WIB" },
+    { id: "act-1", userId: "usr-101", action: "USER_LOGIN", description: "Login dari Perangkat Mobile Chrome", timestamp: "2026-07-29T11:30:00.000Z" },
+    { id: "act-2", userId: "usr-101", action: "PLACE_ORDER", description: "Membuat Pesanan CV-20260729-0891", timestamp: "2026-07-29T07:30:00.000Z" },
   ]));
+  const [livePresences, setLivePresences] = useState<SitePresence[]>(() =>
+    loadStorage("coffeeverse_livePresences", [])
+  );
 
   const [products, setProducts] = useState<Product[]>(() => loadStorage("coffeeverse_products", MOCK_PRODUCTS));
   const [categories, setCategories] = useState<Category[]>(() => loadStorage("coffeeverse_categories", MOCK_CATEGORIES));
@@ -477,6 +554,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => { saveStorage("coffeeverse_userCarts", userCarts); }, [userCarts]);
   useEffect(() => { saveStorage("coffeeverse_userWishlists", userWishlists); }, [userWishlists]);
   useEffect(() => { saveStorage("coffeeverse_activityLogs", activityLogs); }, [activityLogs]);
+  useEffect(() => { saveStorage("coffeeverse_livePresences", livePresences); }, [livePresences]);
 
   useEffect(() => { saveStorage("coffeeverse_cmsFaqs", cmsFaqs); }, [cmsFaqs]);
   useEffect(() => { saveStorage("coffeeverse_cmsStores", cmsStores); }, [cmsStores]);
@@ -504,8 +582,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Real-time synchronization across browser tabs
   useEffect(() => {
+    const SYNCED_KEYS = new Set([
+      "coffeeverse_allUsers",
+      "coffeeverse_user",
+      "coffeeverse_userCarts",
+      "coffeeverse_userWishlists",
+      "coffeeverse_activityLogs",
+      "coffeeverse_livePresences",
+      "coffeeverse_products",
+      "coffeeverse_categories",
+      "coffeeverse_appliedCoupon",
+      "coffeeverse_orders",
+      "coffeeverse_reviews",
+      "coffeeverse_coupons",
+      "coffeeverse_notifications",
+      "coffeeverse_newsletterSubscribers",
+      "coffeeverse_cmsFaqs",
+      "coffeeverse_cmsStores",
+      "coffeeverse_cmsStories",
+      "coffeeverse_cmsAuditLogs",
+      "coffeeverse_cmsBlogs",
+      "coffeeverse_selectedBlogPostId",
+      "coffeeverse_role",
+      "coffeeverse_isDarkMode",
+    ]);
+
     const handleStorageChange = (e: StorageEvent) => {
-      if (!e.key || e.newValue === null) return;
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (!e.key || !SYNCED_KEYS.has(e.key) || e.newValue === null || e.newValue === "") return;
       try {
         const parsed = JSON.parse(e.newValue);
         switch (e.key) {
@@ -514,6 +618,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           case "coffeeverse_userCarts": setUserCarts(parsed); break;
           case "coffeeverse_userWishlists": setUserWishlists(parsed); break;
           case "coffeeverse_activityLogs": setActivityLogs(parsed); break;
+          case "coffeeverse_livePresences": setLivePresences(parsed); break;
           case "coffeeverse_products": setProducts(parsed); break;
           case "coffeeverse_categories": setCategories(parsed); break;
           case "coffeeverse_appliedCoupon": setAppliedCoupon(parsed); break;
@@ -532,7 +637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           case "coffeeverse_isDarkMode": setIsDarkMode(parsed); break;
         }
       } catch (err) {
-        console.error("Storage sync event error:", err);
+        console.warn("Skipping malformed storage sync value for", e.key, err);
       }
     };
     window.addEventListener("storage", handleStorageChange);
@@ -557,11 +662,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const syncedProfile = await syncFirebaseUserProfile(fbUser);
           setUser(syncedProfile);
           setRole(syncedProfile.role);
+          saveStorage("coffeeverse_user", syncedProfile);
+          saveStorage("coffeeverse_role", syncedProfile.role);
           setAllUsers((prev) => {
             const exists = prev.some((u) => u.id === syncedProfile.id);
-            return exists
+            const next = exists
               ? prev.map((u) => (u.id === syncedProfile.id ? { ...u, ...syncedProfile } : u))
               : [syncedProfile, ...prev];
+            saveStorage("coffeeverse_allUsers", next);
+            return next;
           });
         } catch (err) {
           console.warn("Firebase user sync skipped:", err);
@@ -572,113 +681,395 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsubscribe();
   }, []);
 
-  // One-shot public catalog read from Firestore (keeps local fallback if collection is empty)
+  // Real-time public catalog & CMS sync from Firestore (keeps local fallback if collection is empty)
   useEffect(() => {
-    let active = true;
-    const syncCatalog = async () => {
-      setIsSyncingFirestore(true);
-      try {
-        const snapshot = await fetchPublicCatalogSnapshot();
-        if (!active) return;
+    setIsSyncingFirestore(true);
+    const isAdminSession = Boolean(firebaseUser && role === "admin");
 
-        if (snapshot.products.length > 0) {
-          setProducts((prev) => {
-            const merged = new Map<string, Product>();
-            prev.forEach((p) => merged.set(p.id, p));
-            snapshot.products.forEach((fp) => {
-              if (!fp.id) return;
-              const base = merged.get(fp.id);
-              const raw = fp as Record<string, unknown>;
-              merged.set(fp.id, {
-                ...(base || {
-                  id: fp.id,
-                  name: String(fp.name || "CoffeeVerse Blend"),
-                  slug: String(fp.slug || fp.id),
-                  categoryId: "cat-1",
-                  categorySlug: (fp.categorySlug || "espresso") as Product["categorySlug"],
-                  brand: String(fp.brand || "CoffeeVerse"),
-                  price: Number(fp.price || 45000),
-                  stock: Number(fp.stock || 20),
-                  sku: `CV-${fp.id.toUpperCase()}`,
-                  barcode: `899000${fp.id}`,
-                  weightGrams: 250,
-                  description: String(fp.description || ""),
-                  thumbnail: String(fp.thumbnail || ""),
-                  gallery: [],
-                  rating: Number(fp.rating || 4.8),
-                  reviewCount: Number(fp.reviewCount || 0),
-                  totalSold: 0,
-                  isActive: true,
-                }),
-                ...fp,
-                roastingLevel: (raw.roastLevel as Product["roastingLevel"]) || base?.roastingLevel,
-              });
+    const unsubscribe = subscribePublicCatalog(isAdminSession, {
+      onProducts: (fsProducts) => {
+        setIsSyncingFirestore(false);
+        if (fsProducts.length === 0) return;
+        setProducts((prev) => {
+          const merged = new Map<string, Product>();
+          prev.forEach((p) => merged.set(p.id, p));
+          fsProducts.forEach((fp) => {
+            if (!fp.id) return;
+            const base = merged.get(fp.id);
+            const raw = fp as Record<string, unknown>;
+            merged.set(fp.id, {
+              ...(base || {
+                id: fp.id,
+                name: String(fp.name || "CoffeeVerse Blend"),
+                slug: String(fp.slug || fp.id),
+                categoryId: "cat-1",
+                categorySlug: (fp.categorySlug || "espresso") as Product["categorySlug"],
+                brand: String(fp.brand || "CoffeeVerse"),
+                price: Number(fp.price || 45000),
+                stock: Number(fp.stock || 20),
+                sku: `CV-${fp.id.toUpperCase()}`,
+                barcode: `899000${fp.id}`,
+                weightGrams: 250,
+                description: String(fp.description || ""),
+                thumbnail: String(fp.thumbnail || ""),
+                gallery: [],
+                rating: Number(fp.rating || 4.8),
+                reviewCount: Number(fp.reviewCount || 0),
+                totalSold: 0,
+                isActive: true,
+              }),
+              ...fp,
+              roastingLevel: (raw.roastLevel as Product["roastingLevel"]) || base?.roastingLevel,
             });
-            return Array.from(merged.values());
           });
-        }
-
-        if (snapshot.faqs.length > 0) {
-          setCmsFaqs(snapshot.faqs);
-        }
-        if (snapshot.stores.length > 0) {
-          setCmsStores(snapshot.stores);
-        }
-        if (snapshot.stories.length > 0) {
-          setCmsStories(snapshot.stories);
-        }
-        if (snapshot.blogs.length > 0) {
-          setCmsBlogs(snapshot.blogs);
-        }
-        if (snapshot.coupons.length > 0) {
-          setCoupons((prev) => {
-            const byId = new Map<string, Coupon>(prev.map((c) => [c.id, c]));
-            snapshot.coupons.forEach((c) => {
-              if (!c.id) return;
-              const raw = c as unknown as Record<string, unknown>;
-              const existing = byId.get(c.id);
-              byId.set(c.id, {
-                id: c.id,
-                code: c.code || existing?.code || "PROMO",
-                description: c.description || existing?.description || "",
-                type: (c.type || (raw.discountType === "fixed" ? "fixed" : existing?.type || "percentage")) as Coupon["type"],
-                value: Number(c.value ?? existing?.value ?? 10),
-                minPurchase: Number(c.minPurchase ?? raw.minOrder ?? existing?.minPurchase ?? 0),
-                maxDiscount: Number(c.maxDiscount ?? existing?.maxDiscount ?? 0),
-                expirationDate: c.expirationDate || existing?.expirationDate || "2027-12-31",
-                usageCount: Number(c.usageCount ?? existing?.usageCount ?? 0),
-                usageLimit: Number(c.usageLimit ?? existing?.usageLimit ?? 1000),
-                isActive: typeof c.isActive === "boolean" ? c.isActive : (existing?.isActive ?? true),
-              });
+          return Array.from(merged.values());
+        });
+      },
+      onFaqs: (fsFaqs) => {
+        if (fsFaqs.length > 0) setCmsFaqs(fsFaqs);
+      },
+      onStores: (fsStores) => {
+        if (fsStores.length > 0) setCmsStores(fsStores);
+      },
+      onStories: (fsStories) => {
+        if (fsStories.length > 0) setCmsStories(fsStories);
+      },
+      onBlogs: (fsBlogs) => {
+        if (fsBlogs.length > 0) setCmsBlogs(fsBlogs);
+      },
+      onCoupons: (fsCoupons) => {
+        if (fsCoupons.length === 0) return;
+        setCoupons((prev) => {
+          const byId = new Map<string, Coupon>(prev.map((c) => [c.id, c]));
+          fsCoupons.forEach((c) => {
+            if (!c.id) return;
+            const raw = c as unknown as Record<string, unknown>;
+            const existing = byId.get(c.id);
+            byId.set(c.id, {
+              id: c.id,
+              code: c.code || existing?.code || "PROMO",
+              description: c.description || existing?.description || "",
+              type: (c.type || (raw.discountType === "fixed" ? "fixed" : existing?.type || "percentage")) as Coupon["type"],
+              value: Number(c.value ?? existing?.value ?? 10),
+              minPurchase: Number(c.minPurchase ?? raw.minOrder ?? existing?.minPurchase ?? 0),
+              maxDiscount: Number(c.maxDiscount ?? existing?.maxDiscount ?? 0),
+              expirationDate: c.expirationDate || existing?.expirationDate || "2027-12-31",
+              usageCount: Number(c.usageCount ?? existing?.usageCount ?? 0),
+              usageLimit: Number(c.usageLimit ?? existing?.usageLimit ?? 1000),
+              isActive: typeof c.isActive === "boolean" ? c.isActive : (existing?.isActive ?? true),
             });
+          });
+          return Array.from(byId.values());
+        });
+      },
+    });
+
+    const fallbackTimer = window.setTimeout(() => setIsSyncingFirestore(false), 1500);
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
+  }, [firebaseUser, role]);
+
+  // Authenticated real-time listeners (User profile, Orders, Admin collections) gated on authReady && firebaseUser
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    const isAdminSession = role === "admin";
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(
+      subscribeUserProfile(firebaseUser, isAdminSession, (liveProfile) => {
+        setUser((prev) => {
+          const merged: UserProfile = {
+            ...(prev && prev.id === liveProfile.id ? prev : {}),
+            ...liveProfile,
+            role: isAdminSession ? "admin" : liveProfile.role,
+          };
+          saveStorage("coffeeverse_user", merged);
+          return merged;
+        });
+        setAllUsers((prev) => {
+          const exists = prev.some((u) => u.id === liveProfile.id);
+          const next = exists
+            ? prev.map((u) => (u.id === liveProfile.id ? { ...u, ...liveProfile } : u))
+            : [liveProfile, ...prev];
+          saveStorage("coffeeverse_allUsers", next);
+          return next;
+        });
+      })
+    );
+
+    unsubs.push(
+      subscribeOrders(firebaseUser.uid, isAdminSession, (fsOrders) => {
+        if (fsOrders.length === 0) return;
+        setAllOrders((prev) => {
+          const byId = new Map<string, Order>();
+          prev.forEach((o) => byId.set(o.id, o));
+          fsOrders.forEach((fo) => byId.set(fo.id, fo));
+          return Array.from(byId.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        });
+      })
+    );
+
+    if (isAdminSession) {
+      unsubs.push(
+        subscribeAdminUsers((fsUsers) => {
+          if (fsUsers.length === 0) return;
+          setAllUsers((prev) => {
+            const byId = new Map<string, UserProfile>();
+            prev.forEach((u) => byId.set(u.id, u));
+            fsUsers.forEach((fu) => byId.set(fu.id, { ...(byId.get(fu.id) || {}), ...fu }));
             return Array.from(byId.values());
           });
-        }
-      } catch (err) {
-        console.warn("Initial Firestore catalog read failed:", err);
-      } finally {
-        if (active) setIsSyncingFirestore(false);
-      }
-    };
-    syncCatalog();
+        })
+      );
+      unsubs.push(
+        subscribeAdminNewsletter((fsSubs) => {
+          if (fsSubs.length === 0) return;
+          setNewsletterSubscribers((prev) => {
+            const byEmail = new Map<string, NewsletterSubscriber>();
+            prev.forEach((s) => byEmail.set(s.email.toLowerCase(), s));
+            fsSubs.forEach((s) => byEmail.set(s.email.toLowerCase(), s));
+            return Array.from(byEmail.values());
+          });
+        })
+      );
+      unsubs.push(
+        subscribeSitePresence((fsPresences) => {
+          if (fsPresences.length === 0) return;
+          setLivePresences((prev) => {
+            const bySid = new Map<string, SitePresence>();
+            prev.forEach((p) => bySid.set(p.sessionId, p));
+            fsPresences.forEach((fp) => bySid.set(fp.sessionId, fp));
+            return Array.from(bySid.values())
+              .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+              .slice(0, 30);
+          });
+        })
+      );
+    }
+
     return () => {
-      active = false;
+      unsubs.forEach((fn) => fn());
     };
-  }, []);
+  }, [authReady, firebaseUser, role]);
 
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
-  // Helper for logging user activities
-  const logUserActivity = (userId: string, action: string, description: string) => {
+  // Helper for logging user activities (always store valid ISO timestamp)
+  const logUserActivity = useCallback((userId: string, action: string, description: string) => {
+    const nowIso = new Date().toISOString();
     const newLog: UserActivityLog = {
-      id: `act-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+      id: `act-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       userId,
       action,
       description,
-      timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+      timestamp: nowIso,
     };
-    setActivityLogs((prev) => [newLog, ...prev]);
-  };
+    setActivityLogs((prev) => {
+      const top = prev[0];
+      if (
+        top &&
+        top.userId === userId &&
+        top.action === action &&
+        top.description === description &&
+        Date.now() - new Date(top.timestamp).getTime() < 8000
+      ) {
+        return prev;
+      }
+      return [newLog, ...prev].slice(0, 100);
+    });
+  }, []);
+
+  // Real-time Website Open, Page Navigation & Heartbeat Presence Tracker
+  const sessionIdRef = React.useRef<string>(getSessionId());
+  const hasRecordedInitialOpenRef = React.useRef<boolean>(false);
+  const lastRemoteSyncRef = React.useRef<number>(0);
+  const lastUserSyncRef = React.useRef<number>(0);
+  const userRef = React.useRef<UserProfile | null>(user);
+  const firebaseUserRef = React.useRef<FirebaseUser | null>(firebaseUser);
+  const roleRef = React.useRef<Role>(role);
+  const currentViewRef = React.useRef<ViewTab>(currentView);
+
+  useEffect(() => { userRef.current = user; }, [user]);
+  useEffect(() => { firebaseUserRef.current = firebaseUser; }, [firebaseUser]);
+  useEffect(() => { roleRef.current = role; }, [role]);
+  useEffect(() => { currentViewRef.current = currentView; }, [currentView]);
+
+  const recordPresencePulse = useCallback(
+    (
+      reason: "open" | "navigate" | "focus" | "heartbeat" | "leave",
+      overrideAction?: string
+    ) => {
+      const activeUser = userRef.current;
+      const fbUser = firebaseUserRef.current;
+      const activeRole = roleRef.current;
+      const view = currentViewRef.current;
+      const pageLabel = VIEW_LABELS[view] || "Beranda Utama";
+      const nowIso = new Date().toISOString();
+      const online = reason !== "leave";
+      const sid = sessionIdRef.current;
+      const device = getDeviceLabel();
+
+      const actionText =
+        overrideAction ||
+        (reason === "open"
+          ? `Membuka website CoffeeVerse (${pageLabel})`
+          : reason === "navigate"
+          ? `Membuka halaman ${pageLabel}`
+          : reason === "focus"
+          ? `Aktif kembali di ${pageLabel}`
+          : reason === "leave"
+          ? `Meninggalkan / menutup tab (${pageLabel})`
+          : `Sedang aktif di ${pageLabel}`);
+
+      const userType: SitePresence["userType"] = activeUser
+        ? activeRole === "admin"
+          ? "admin"
+          : "customer"
+        : "guest";
+
+      const presenceEntry: SitePresence = {
+        id: sid,
+        sessionId: sid,
+        userId: activeUser?.id,
+        displayName: activeUser?.name || "Pengunjung Website",
+        userType,
+        currentPage: pageLabel,
+        lastAction: actionText,
+        deviceLabel: device,
+        isOnline: online,
+        openedAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      setLivePresences((prev) => {
+        const existing = prev.find((p) => p.sessionId === sid);
+        const mergedEntry: SitePresence = {
+          ...presenceEntry,
+          openedAt: existing?.openedAt || nowIso,
+        };
+        const next = [mergedEntry, ...prev.filter((p) => p.sessionId !== sid)].slice(0, 30);
+        saveStorage("coffeeverse_livePresences", next);
+        return next;
+      });
+
+      if (activeUser) {
+        const userPatch = {
+          isOnline: online,
+          lastLogin: nowIso,
+          lastActiveAt: nowIso,
+          lastActivityPage: pageLabel,
+          lastActivityDesc: actionText,
+        };
+        setUser((prev) => {
+          if (!prev || prev.id !== activeUser.id) return prev;
+          const updated = { ...prev, ...userPatch };
+          saveStorage("coffeeverse_user", updated);
+          return updated;
+        });
+        setAllUsers((prev) => {
+          const next = prev.map((u) => (u.id === activeUser.id ? { ...u, ...userPatch } : u));
+          saveStorage("coffeeverse_allUsers", next);
+          return next;
+        });
+
+        if (reason === "open" || reason === "navigate") {
+          logUserActivity(
+            activeUser.id,
+            reason === "open" ? "SITE_OPEN" : "PAGE_VIEW",
+            actionText
+          );
+        }
+
+        const nowMs = Date.now();
+        const shouldSyncUserDoc =
+          reason === "open" ||
+          reason === "navigate" ||
+          reason === "leave" ||
+          nowMs - lastUserSyncRef.current >= 45_000;
+
+        if (
+          shouldSyncUserDoc &&
+          fbUser &&
+          fbUser.emailVerified &&
+          fbUser.uid === activeUser.id
+        ) {
+          lastUserSyncRef.current = nowMs;
+          updateUserPresenceInFirestore(activeUser.id, {
+            isOnline: online,
+            lastActiveAt: nowIso,
+            lastActivityPage: pageLabel,
+            lastActivityDesc: actionText,
+          });
+        }
+      }
+
+      const nowMs = Date.now();
+      const shouldSyncSitePresence =
+        reason === "open" ||
+        reason === "navigate" ||
+        reason === "leave" ||
+        nowMs - lastRemoteSyncRef.current >= 30_000;
+
+      if (shouldSyncSitePresence) {
+        lastRemoteSyncRef.current = nowMs;
+        upsertSitePresenceInFirestore({
+          sessionId: sid,
+          userId: activeUser?.id,
+          displayName: activeUser?.name || "Pengunjung Website",
+          userType,
+          currentPage: pageLabel,
+          lastAction: actionText,
+          deviceLabel: device,
+          isOnline: online,
+        });
+      }
+    },
+    [logUserActivity]
+  );
+
+  // Trigger immediately when website opens & whenever user navigates between views or logs in
+  useEffect(() => {
+    if (!hasRecordedInitialOpenRef.current) {
+      hasRecordedInitialOpenRef.current = true;
+      recordPresencePulse("open");
+    } else {
+      recordPresencePulse("navigate");
+    }
+  }, [currentView, user?.id, recordPresencePulse]);
+
+  // Lifecycle listeners: visibilitychange, focus, pagehide & 30s active heartbeat
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        recordPresencePulse("focus");
+      } else {
+        recordPresencePulse("leave");
+      }
+    };
+    const handleFocus = () => recordPresencePulse("focus");
+    const handlePageHide = () => recordPresencePulse("leave");
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("pagehide", handlePageHide);
+
+    const heartbeatId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        recordPresencePulse("heartbeat");
+      }
+    }, 30_000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.clearInterval(heartbeatId);
+    };
+  }, [recordPresencePulse]);
 
   // Profile completion calculation
   const getUserProfileCompletion = (u: UserProfile): number => {
@@ -724,7 +1115,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, message: "Akun Administrator ini telah diblokir." };
       }
 
-      const updatedAdmin: UserProfile = { ...adminObj, lastLogin: "Baru saja", isOnline: true };
+      const nowIso = new Date().toISOString();
+      const updatedAdmin: UserProfile = {
+        ...adminObj,
+        lastLogin: nowIso,
+        lastActiveAt: nowIso,
+        lastActivityPage: "Admin Control Room",
+        lastActivityDesc: "Masuk ke Admin Control Room",
+        isOnline: true,
+      };
       setUser(updatedAdmin);
       setRole("admin");
       saveStorage("coffeeverse_user", updatedAdmin);
@@ -733,8 +1132,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: true, message: "Berhasil masuk ke Admin Enterprise Control Room!" };
     }
 
-    // Customer Login
-    const foundUser = allUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+    // Customer Login (supports updated email or username + preserves all edits)
+    const foundUser = allUsers.find(
+      (u) =>
+        u.email.toLowerCase() === cleanEmail ||
+        (u.username && u.username.toLowerCase() === cleanEmail)
+    );
     if (foundUser) {
       if (foundUser.status === "Suspended") {
         return { success: false, message: "Akun Anda sedang DITANGGUHKAN oleh Admin. Silakan hubungi dukungan pelanggan." };
@@ -742,16 +1145,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (foundUser.status === "Banned") {
         return { success: false, message: "Akun Anda telah DIBAN PERMANEN oleh Administrator CoffeeVerse." };
       }
+      if (foundUser.password && pass && pass !== foundUser.password) {
+        return { success: false, message: "Kata sandi yang Anda masukkan salah." };
+      }
 
+      const nowIso = new Date().toISOString();
       const updatedUser: UserProfile = {
         ...foundUser,
-        lastLogin: "Baru saja",
+        tier: computeMemberTier(foundUser.rewardPoints || 0),
+        lastLogin: nowIso,
+        lastActiveAt: nowIso,
+        lastActivityPage: "Dashboard Pelanggan",
+        lastActivityDesc: `Login berhasil sebagai ${foundUser.name}`,
         isOnline: true,
       };
 
-      setAllUsers((prev) => prev.map((u) => (u.id === foundUser.id ? updatedUser : u)));
+      const nextAllUsers = allUsers.map((u) => (u.id === foundUser.id ? updatedUser : u));
+      setAllUsers(nextAllUsers);
       setUser(updatedUser);
       setRole("customer");
+      saveStorage("coffeeverse_allUsers", nextAllUsers);
       saveStorage("coffeeverse_user", updatedUser);
       saveStorage("coffeeverse_role", "customer");
 
@@ -819,11 +1232,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
-    if (user) {
-      setAllUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isOnline: false } : u)));
-      logUserActivity(user.id, "USER_LOGOUT", `Logout dari aplikasi`);
+    const activeUser = user;
+    const fbUser = firebaseUser;
+    const nowIso = new Date().toISOString();
+
+    if (activeUser) {
+      setAllUsers((prev) => {
+        const next = prev.map((u) =>
+          u.id === activeUser.id
+            ? {
+                ...u,
+                isOnline: false,
+                lastActiveAt: nowIso,
+                lastActivityDesc: "Logout dari aplikasi",
+              }
+            : u
+        );
+        saveStorage("coffeeverse_allUsers", next);
+        return next;
+      });
+      logUserActivity(activeUser.id, "USER_LOGOUT", "Logout dari aplikasi");
+      if (fbUser && fbUser.emailVerified && fbUser.uid === activeUser.id) {
+        updateUserPresenceInFirestore(activeUser.id, {
+          isOnline: false,
+          lastActiveAt: nowIso,
+          lastActivityPage: "Beranda Utama",
+          lastActivityDesc: "Logout dari aplikasi",
+        });
+      }
     }
-    signOut(auth).catch(() => {});
+
+    // Update sitePresence while current auth context is still valid before signOut
+    upsertSitePresenceInFirestore({
+      sessionId: sessionIdRef.current,
+      userId: activeUser?.id,
+      displayName: activeUser?.name || "Pengunjung Website",
+      userType: "guest",
+      currentPage: "Beranda Utama",
+      lastAction: "Keluar dari akun",
+      deviceLabel: getDeviceLabel(),
+      isOnline: false,
+    }).finally(() => {
+      signOut(auth).catch(() => {});
+    });
+
     setFirebaseUser(null);
     setUser(null);
     setRole("customer");
@@ -838,6 +1290,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newUserId = `usr-${Date.now()}`;
     const cleanEmail = email.trim().toLowerCase();
     const username = cleanEmail.split("@")[0] + Math.floor(10 + Math.random() * 90);
+    const nowIso = new Date().toISOString();
 
     const newUser: UserProfile = {
       id: newUserId,
@@ -856,8 +1309,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       twoFactorEnabled: false,
       emailVerified: true,
       addresses: [], // Fresh account addresses = []
-      createdAt: new Date().toISOString(),
-      lastLogin: "Baru saja",
+      createdAt: nowIso,
+      lastLogin: nowIso,
+      lastActiveAt: nowIso,
+      lastActivityPage: "Dashboard Pelanggan",
+      lastActivityDesc: "Mendaftar akun baru",
       isOnline: true,
       recentlyViewedIds: [],
     };
@@ -884,9 +1340,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateProfile = (updated: Partial<UserProfile>) => {
     if (!user) return;
-    const newProfile = { ...user, ...updated };
+    const mergedPoints =
+      typeof updated.rewardPoints === "number" ? Math.max(0, updated.rewardPoints) : user.rewardPoints;
+    const newProfile: UserProfile = {
+      ...user,
+      ...updated,
+      rewardPoints: mergedPoints,
+      tier: updated.tier || computeMemberTier(mergedPoints),
+    };
+    const nextAllUsers = allUsers.some((u) => u.id === user.id)
+      ? allUsers.map((u) => (u.id === user.id ? newProfile : u))
+      : [newProfile, ...allUsers];
+
     setUser(newProfile);
-    setAllUsers((prev) => prev.map((u) => (u.id === user.id ? newProfile : u)));
+    setAllUsers(nextAllUsers);
+    saveStorage("coffeeverse_user", newProfile);
+    saveStorage("coffeeverse_allUsers", nextAllUsers);
+    if (firebaseUser && firebaseUser.uid === user.id) {
+      saveUserProfileToFirestore(user.id, newProfile);
+    }
     logUserActivity(user.id, "UPDATE_PROFILE", "Memperbarui informasi profil pengguna");
     window.dispatchEvent(new Event("storage"));
   };
@@ -894,97 +1366,151 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addAddress = (addr: Omit<Address, "id">) => {
     if (!user) return;
     const newAddr: Address = { ...addr, id: `addr-${Date.now()}` };
+    const baseAddresses = user.addresses || [];
     const updatedAddresses = addr.isPrimary
-      ? user.addresses.map((a) => ({ ...a, isPrimary: false })).concat(newAddr)
-      : [...user.addresses, newAddr];
+      ? baseAddresses.map((a) => ({ ...a, isPrimary: false })).concat(newAddr)
+      : [...baseAddresses, newAddr];
 
-    const updatedUser = { ...user, addresses: updatedAddresses };
+    const updatedUser: UserProfile = { ...user, addresses: updatedAddresses };
+    const nextAllUsers = allUsers.some((u) => u.id === user.id)
+      ? allUsers.map((u) => (u.id === user.id ? updatedUser : u))
+      : [updatedUser, ...allUsers];
+
     setUser(updatedUser);
-    setAllUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
+    setAllUsers(nextAllUsers);
+    saveStorage("coffeeverse_user", updatedUser);
+    saveStorage("coffeeverse_allUsers", nextAllUsers);
+    if (firebaseUser && firebaseUser.uid === user.id) {
+      saveUserProfileToFirestore(user.id, updatedUser);
+    }
     logUserActivity(user.id, "ADD_ADDRESS", `Menambahkan alamat baru: ${addr.label}`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const deleteAddress = (id: string) => {
     if (!user) return;
-    const updatedAddresses = user.addresses.filter((a) => a.id !== id);
-    const updatedUser = { ...user, addresses: updatedAddresses };
+    const updatedAddresses = (user.addresses || []).filter((a) => a.id !== id);
+    const updatedUser: UserProfile = { ...user, addresses: updatedAddresses };
+    const nextAllUsers = allUsers.some((u) => u.id === user.id)
+      ? allUsers.map((u) => (u.id === user.id ? updatedUser : u))
+      : [updatedUser, ...allUsers];
+
     setUser(updatedUser);
-    setAllUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
+    setAllUsers(nextAllUsers);
+    saveStorage("coffeeverse_user", updatedUser);
+    saveStorage("coffeeverse_allUsers", nextAllUsers);
+    if (firebaseUser && firebaseUser.uid === user.id) {
+      saveUserProfileToFirestore(user.id, updatedUser);
+    }
     logUserActivity(user.id, "DELETE_ADDRESS", "Menghapus alamat pengiriman");
     window.dispatchEvent(new Event("storage"));
   };
 
   // Admin User Management Operations
   const updateUserByAdmin = (userId: string, updated: Partial<UserProfile>) => {
-    setAllUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          const merged = { ...u, ...updated };
-          if (user?.id === userId) setUser(merged);
-          return merged;
+    let targetUpdated: UserProfile | null = null;
+    const nextAllUsers = allUsers.map((u) => {
+      if (u.id === userId) {
+        const mergedPoints =
+          typeof updated.rewardPoints === "number" ? Math.max(0, updated.rewardPoints) : u.rewardPoints;
+        const merged: UserProfile = {
+          ...u,
+          ...updated,
+          rewardPoints: mergedPoints,
+          tier: updated.tier || computeMemberTier(mergedPoints),
+        };
+        targetUpdated = merged;
+        if (user?.id === userId) {
+          setUser(merged);
+          saveStorage("coffeeverse_user", merged);
         }
-        return u;
-      })
-    );
+        return merged;
+      }
+      return u;
+    });
+    setAllUsers(nextAllUsers);
+    saveStorage("coffeeverse_allUsers", nextAllUsers);
+    if (targetUpdated && firebaseUser && role === "admin") {
+      adminUpdateUserInFirestore(userId, targetUpdated);
+    }
     logUserActivity(userId, "ADMIN_UPDATE_USER", `Admin memperbarui profil user ID: ${userId}`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const setUserStatusByAdmin = (userId: string, status: UserStatus) => {
-    setAllUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          const updated = { ...u, status };
-          if (user?.id === userId) setUser(updated);
-          return updated;
-        }
-        return u;
-      })
-    );
+    updateUserByAdmin(userId, { status });
     logUserActivity(userId, "ADMIN_CHANGE_STATUS", `Admin mengubah status akun menjadi ${status}`);
-    window.dispatchEvent(new Event("storage"));
   };
 
   const deleteUserByAdmin = (userId: string) => {
-    setAllUsers((prev) => prev.filter((u) => u.id !== userId));
+    const next = allUsers.filter((u) => u.id !== userId);
+    setAllUsers(next);
+    saveStorage("coffeeverse_allUsers", next);
     if (user?.id === userId) logout();
+    if (firebaseUser && role === "admin") {
+      deleteFirestoreDoc("users", userId);
+    }
     logUserActivity(userId, "ADMIN_DELETE_USER", `Admin menghapus user ID: ${userId}`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const resetUserPasswordByAdmin = (userId: string): string => {
     const tempPass = `CVPass#${Math.floor(1000 + Math.random() * 9000)}`;
-    setAllUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, password: tempPass } : u))
-    );
+    const next = allUsers.map((u) => (u.id === userId ? { ...u, password: tempPass } : u));
+    setAllUsers(next);
+    saveStorage("coffeeverse_allUsers", next);
     logUserActivity(userId, "ADMIN_RESET_PASSWORD", `Admin mereset kata sandi temp: ${tempPass}`);
     window.dispatchEvent(new Event("storage"));
     return tempPass;
   };
 
   const setUserPointsByAdmin = (userId: string, points: number) => {
-    setAllUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          const updated = { ...u, rewardPoints: Math.max(0, points) };
-          if (user?.id === userId) setUser(updated);
-          return updated;
-        }
-        return u;
-      })
-    );
-    logUserActivity(userId, "ADMIN_SET_POINTS", `Admin mengubah reward points menjadi ${points}`);
-    window.dispatchEvent(new Event("storage"));
+    const target = allUsers.find((u) => u.id === userId);
+    const cleanPoints = Math.max(0, Math.round(points));
+    const delta = target ? cleanPoints - (target.rewardPoints || 0) : cleanPoints;
+    const logEntry: RewardPointLog = {
+      id: `pts-${Date.now()}`,
+      type: "adjust",
+      points: delta,
+      description: `Penyesuaian Reward Points oleh Admin (${cleanPoints} Pts)`,
+      createdAt: new Date().toISOString(),
+    };
+    const nextHistory = [logEntry, ...(target?.pointsHistory || [])].slice(0, 50);
+    updateUserByAdmin(userId, {
+      rewardPoints: cleanPoints,
+      tier: computeMemberTier(cleanPoints),
+      pointsHistory: nextHistory,
+    });
+    logUserActivity(userId, "ADMIN_SET_POINTS", `Admin mengubah reward points menjadi ${cleanPoints}`);
   };
 
   // Products CRUD
-  const addProduct = (p: Product) => setProducts((prev) => [p, ...prev]);
+  const addProduct = (p: Product) => {
+    setProducts((prev) => [p, ...prev]);
+    if (firebaseUser && role === "admin") {
+      saveProductToFirestore(p);
+    }
+  };
   const updateProduct = (id: string, updated: Partial<Product>) => {
-    setProducts((prev) => prev.map((item) => (item.id === id ? { ...item, ...updated } : item)));
+    let updatedItem: Product | null = null;
+    setProducts((prev) =>
+      prev.map((item) => {
+        if (item.id === id) {
+          updatedItem = { ...item, ...updated };
+          return updatedItem;
+        }
+        return item;
+      })
+    );
+    if (updatedItem && firebaseUser && role === "admin") {
+      saveProductToFirestore(updatedItem);
+    }
   };
   const deleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser && role === "admin") {
+      deleteFirestoreDoc("products", id);
+    }
   };
 
   // Isolated Cart Management
@@ -1093,12 +1619,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isInWishlist = (productId: string) => wishlistIds.includes(productId);
 
-  // Checkout & Orders
+  // Checkout & Orders (includes Reward Points redemption & auto tier calculation)
   const placeOrder = (
     shippingAddress: Address,
     paymentMethod: Order["paymentMethod"],
     courier: string,
-    notes?: string
+    notes?: string,
+    pointsToRedeem = 0
   ): Order => {
     const subtotal = cart.reduce((acc, ci) => acc + ci.selectedPrice * ci.quantity, 0);
     let discountAmount = 0;
@@ -1115,12 +1642,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const shippingFee = appliedCoupon?.type === "free_shipping" ? 0 : 15000;
     const taxAmount = Math.round(subtotal * 0.11); // 11% PPN
-    const grandTotal = Math.max(0, subtotal + shippingFee + taxAmount - discountAmount);
+    const prePointsTotal = Math.max(0, subtotal + shippingFee + taxAmount - discountAmount);
+
+    // Reward Points conversion: 1 Pt = Rp 100
+    const availablePts = user ? Math.max(0, user.rewardPoints || 0) : 0;
+    const maxUsablePts = Math.min(availablePts, Math.floor(prePointsTotal / 100));
+    const actualPointsUsed = Math.max(0, Math.min(Math.floor(pointsToRedeem || 0), maxUsablePts));
+    const pointsDiscountAmount = actualPointsUsed * 100;
+
+    const grandTotal = Math.max(0, prePointsTotal - pointsDiscountAmount);
     const pointsEarned = Math.floor(grandTotal / 1000);
+    const orderNumber = `CV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
-      orderNumber: `CV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`,
+      orderNumber,
       createdAt: new Date().toISOString(),
       userId: user?.id || "guest",
       customerName: user?.name || "Customer",
@@ -1132,6 +1668,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       shippingFee,
       taxAmount,
       discountAmount,
+      pointsUsed: actualPointsUsed,
+      pointsDiscountAmount,
       grandTotal,
       paymentMethod,
       paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
@@ -1150,19 +1688,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ],
     };
 
-    setAllOrders((prev) => [newOrder, ...prev]);
+    const nextOrders = [newOrder, ...allOrders];
+    setAllOrders(nextOrders);
+    saveStorage("coffeeverse_orders", nextOrders);
     clearCart();
     setAppliedCoupon(null);
 
-    // Add reward points to user profile
-    if (user) {
-      const updatedPts = user.rewardPoints + pointsEarned;
-      setUser((u) => u ? { ...u, rewardPoints: updatedPts } : null);
-      setAllUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, rewardPoints: updatedPts } : u)));
-      logUserActivity(user.id, "PLACE_ORDER", `Membuat pesanan #${newOrder.orderNumber} total ${formatPrice(grandTotal)}`);
+    if (firebaseUser) {
+      saveOrderToFirestore(newOrder);
     }
 
-    // Add notification
+    // Update reward points, tier, and points history persistently
+    if (user) {
+      const nowIso = new Date().toISOString();
+      const newLogs: RewardPointLog[] = [];
+      if (actualPointsUsed > 0) {
+        newLogs.push({
+          id: `pts-use-${Date.now()}`,
+          type: "redeem",
+          points: -actualPointsUsed,
+          description: `Penukaran poin untuk diskon pesanan #${orderNumber} (-${formatPrice(pointsDiscountAmount)})`,
+          createdAt: nowIso,
+        });
+      }
+      if (pointsEarned > 0) {
+        newLogs.push({
+          id: `pts-earn-${Date.now() + 1}`,
+          type: "earn",
+          points: pointsEarned,
+          description: `Cashback poin dari pesanan #${orderNumber}`,
+          createdAt: nowIso,
+        });
+      }
+
+      const updatedPts = Math.max(0, (user.rewardPoints || 0) - actualPointsUsed + pointsEarned);
+      const updatedTier = computeMemberTier(updatedPts);
+      const updatedProfile: UserProfile = {
+        ...user,
+        rewardPoints: updatedPts,
+        tier: updatedTier,
+        pointsHistory: [...newLogs, ...(user.pointsHistory || [])].slice(0, 50),
+      };
+
+      const nextAllUsers = allUsers.some((u) => u.id === user.id)
+        ? allUsers.map((u) => (u.id === user.id ? updatedProfile : u))
+        : [updatedProfile, ...allUsers];
+
+      setUser(updatedProfile);
+      setAllUsers(nextAllUsers);
+      saveStorage("coffeeverse_user", updatedProfile);
+      saveStorage("coffeeverse_allUsers", nextAllUsers);
+      if (firebaseUser && firebaseUser.uid === user.id) {
+        saveUserProfileToFirestore(user.id, updatedProfile);
+      }
+      logUserActivity(
+        user.id,
+        "PLACE_ORDER",
+        `Membuat pesanan #${orderNumber} total ${formatPrice(grandTotal)} (+${pointsEarned} Pts)`
+      );
+    }
+
     const newNotif: AppNotification = {
       id: `notif-${Date.now()}`,
       title: "Pesanan Baru Berhasil Dibuat! ☕",
@@ -1179,7 +1764,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newOrder;
   };
 
+  const redeemRewardPointsForCoupon = (
+    pointsCost: number,
+    title: string,
+    couponTemplate: { type: Coupon["type"]; value: number; minPurchase?: number; maxDiscount?: number }
+  ): { success: boolean; coupon?: Coupon; message: string } => {
+    if (!user) {
+      return { success: false, message: "Silakan masuk terlebih dahulu untuk menukar poin." };
+    }
+    const currentPts = user.rewardPoints || 0;
+    if (pointsCost <= 0 || currentPts < pointsCost) {
+      return {
+        success: false,
+        message: `Poin Anda belum mencukupi (tersedia ${currentPts} Pts, dibutuhkan ${pointsCost} Pts).`,
+      };
+    }
+
+    const code = `CVPTS-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    const newCoupon: Coupon = {
+      id: `cpn-${Date.now()}`,
+      code,
+      description: `${title} (Ditukar dengan ${pointsCost} Reward Points)`,
+      type: couponTemplate.type,
+      value: couponTemplate.value,
+      minPurchase: couponTemplate.minPurchase ?? 0,
+      maxDiscount: couponTemplate.maxDiscount,
+      expirationDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      usageCount: 0,
+      usageLimit: 1,
+      isActive: true,
+    };
+
+    setCoupons((prev) => [newCoupon, ...prev]);
+    setAppliedCoupon(newCoupon);
+
+    const remainingPts = currentPts - pointsCost;
+    const logEntry: RewardPointLog = {
+      id: `pts-rdm-${Date.now()}`,
+      type: "redeem",
+      points: -pointsCost,
+      description: `Tukar poin menjadi voucher "${title}" (${code})`,
+      createdAt: new Date().toISOString(),
+    };
+    const updatedProfile: UserProfile = {
+      ...user,
+      rewardPoints: remainingPts,
+      tier: computeMemberTier(remainingPts),
+      pointsHistory: [logEntry, ...(user.pointsHistory || [])].slice(0, 50),
+    };
+
+    const nextAllUsers = allUsers.some((u) => u.id === user.id)
+      ? allUsers.map((u) => (u.id === user.id ? updatedProfile : u))
+      : [updatedProfile, ...allUsers];
+
+    setUser(updatedProfile);
+    setAllUsers(nextAllUsers);
+    saveStorage("coffeeverse_user", updatedProfile);
+    saveStorage("coffeeverse_allUsers", nextAllUsers);
+    if (firebaseUser && firebaseUser.uid === user.id) {
+      saveUserProfileToFirestore(user.id, updatedProfile);
+    }
+
+    logUserActivity(user.id, "REDEEM_POINTS", `Menukar ${pointsCost} poin untuk kode ${code}`);
+    window.dispatchEvent(new Event("storage"));
+    return {
+      success: true,
+      coupon: newCoupon,
+      message: `Berhasil menukar ${pointsCost} Pts! Kode voucher ${code} langsung dipasang ke keranjang Anda.`,
+    };
+  };
+
   const updateOrderStatus = (orderId: string, newStatus: OrderStatus) => {
+    let updatedOrder: Order | null = null;
     setAllOrders((prev) =>
       prev.map((o) => {
         if (o.id === orderId) {
@@ -1187,11 +1843,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (t.status === newStatus) return { ...t, completed: true, time: "Baru Saja" };
             return t;
           });
-          return { ...o, orderStatus: newStatus, timeline: updatedTimeline };
+          updatedOrder = {
+            ...o,
+            orderStatus: newStatus,
+            paymentStatus: newStatus === "Completed" ? "Paid" : o.paymentStatus,
+            timeline: updatedTimeline,
+          };
+          return updatedOrder;
         }
         return o;
       })
     );
+    if (updatedOrder && firebaseUser) {
+      updateOrderStatusInFirestore(updatedOrder);
+    }
     window.dispatchEvent(new Event("storage"));
   };
 
@@ -1237,15 +1902,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const addCoupon = (c: Coupon) => setCoupons((prev) => [c, ...prev]);
+  const addCoupon = (c: Coupon) => {
+    setCoupons((prev) => [c, ...prev]);
+    if (firebaseUser && role === "admin") saveCouponToFirestore(c);
+  };
   const updateCoupon = (id: string, updated: Partial<Coupon>) => {
-    setCoupons((prev) => prev.map((c) => (c.id === id ? { ...c, ...updated } : c)));
+    let target: Coupon | null = null;
+    setCoupons((prev) =>
+      prev.map((c) => {
+        if (c.id === id) {
+          target = { ...c, ...updated };
+          return target;
+        }
+        return c;
+      })
+    );
+    if (target && firebaseUser && role === "admin") saveCouponToFirestore(target);
   };
   const deleteCoupon = (id: string) => {
     setCoupons((prev) => prev.filter((c) => c.id !== id));
+    if (firebaseUser && role === "admin") deleteFirestoreDoc("coupons", id);
   };
   const toggleCouponStatus = (id: string) => {
-    setCoupons((prev) => prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c)));
+    let target: Coupon | null = null;
+    setCoupons((prev) =>
+      prev.map((c) => {
+        if (c.id === id) {
+          target = { ...c, isActive: !c.isActive };
+          return target;
+        }
+        return c;
+      })
+    );
+    if (target && firebaseUser && role === "admin") saveCouponToFirestore(target);
   };
 
   // Notifications
@@ -1331,33 +2020,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...faq,
       id: `faq-${Date.now()}`,
       createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
     setCmsFaqs((prev) => [...prev, newItem]);
+    if (firebaseUser && role === "admin") saveFaqToFirestore(newItem);
     addCmsAuditLog("TAMBAH_FAQ", `Menambahkan FAQ baru: "${faq.question}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const updateFaqItem = (id: string, updated: Partial<FaqItem>) => {
+    let updatedItem: FaqItem | null = null;
     setCmsFaqs((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, ...updated, updatedAt: new Date().toISOString() } : item
-      )
+      prev.map((item) => {
+        if (item.id === id) {
+          updatedItem = { ...item, ...updated, updatedAt: new Date().toISOString() };
+          return updatedItem;
+        }
+        return item;
+      })
     );
-    const existing = cmsFaqs.find(f => f.id === id);
+    if (updatedItem && firebaseUser && role === "admin") saveFaqToFirestore(updatedItem);
+    const existing = cmsFaqs.find((f) => f.id === id);
     addCmsAuditLog("EDIT_FAQ", `Mengubah FAQ: "${updated.question || existing?.question || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const deleteFaqItem = (id: string) => {
-    const existing = cmsFaqs.find(f => f.id === id);
+    const existing = cmsFaqs.find((f) => f.id === id);
     setCmsFaqs((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser && role === "admin") deleteFirestoreDoc("faqs", id);
     addCmsAuditLog("HAPUS_FAQ", `Menghapus FAQ: "${existing?.question || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const reorderFaqs = (reordered: FaqItem[]) => {
     setCmsFaqs(reordered);
+    if (firebaseUser && role === "admin") {
+      reordered.forEach((f) => saveFaqToFirestore(f));
+    }
     addCmsAuditLog("URUTKAN_FAQ", `Mengatur ulang urutan FAQ`);
     window.dispatchEvent(new Event("storage"));
   };
@@ -1366,25 +2066,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStoreLocation = (store: Omit<CmsStore, "id">) => {
     const newItem: CmsStore = {
       ...store,
-      id: `st-${Date.now()}`
+      id: `st-${Date.now()}`,
     };
     setCmsStores((prev) => [...prev, newItem]);
+    if (firebaseUser && role === "admin") saveStoreToFirestore(newItem);
     addCmsAuditLog("TAMBAH_LOKASI", `Menambahkan Store & Roastery baru: "${store.name}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const updateStoreLocation = (id: string, updated: Partial<CmsStore>) => {
+    let updatedItem: CmsStore | null = null;
     setCmsStores((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+      prev.map((item) => {
+        if (item.id === id) {
+          updatedItem = { ...item, ...updated };
+          return updatedItem;
+        }
+        return item;
+      })
     );
-    const existing = cmsStores.find(s => s.id === id);
+    if (updatedItem && firebaseUser && role === "admin") saveStoreToFirestore(updatedItem);
+    const existing = cmsStores.find((s) => s.id === id);
     addCmsAuditLog("EDIT_LOKASI", `Mengubah Store & Roastery: "${updated.name || existing?.name || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const deleteStoreLocation = (id: string) => {
-    const existing = cmsStores.find(s => s.id === id);
+    const existing = cmsStores.find((s) => s.id === id);
     setCmsStores((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser && role === "admin") deleteFirestoreDoc("stores", id);
     addCmsAuditLog("HAPUS_LOKASI", `Menghapus Store & Roastery: "${existing?.name || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
@@ -1393,25 +2103,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addStoryEvent = (story: Omit<OurStoryEvent, "id">) => {
     const newItem: OurStoryEvent = {
       ...story,
-      id: `st-story-${Date.now()}`
+      id: `st-story-${Date.now()}`,
     };
     setCmsStories((prev) => [...prev, newItem]);
+    if (firebaseUser && role === "admin") saveStoryToFirestore(newItem);
     addCmsAuditLog("TAMBAH_CERITA", `Menambahkan Cerita Kami baru: "${story.title}" (${story.year})`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const updateStoryEvent = (id: string, updated: Partial<OurStoryEvent>) => {
+    let updatedItem: OurStoryEvent | null = null;
     setCmsStories((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+      prev.map((item) => {
+        if (item.id === id) {
+          updatedItem = { ...item, ...updated };
+          return updatedItem;
+        }
+        return item;
+      })
     );
-    const existing = cmsStories.find(s => s.id === id);
+    if (updatedItem && firebaseUser && role === "admin") saveStoryToFirestore(updatedItem);
+    const existing = cmsStories.find((s) => s.id === id);
     addCmsAuditLog("EDIT_CERITA", `Mengubah Cerita Kami: "${updated.title || existing?.title || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const deleteStoryEvent = (id: string) => {
-    const existing = cmsStories.find(s => s.id === id);
+    const existing = cmsStories.find((s) => s.id === id);
     setCmsStories((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser && role === "admin") deleteFirestoreDoc("stories", id);
     addCmsAuditLog("HAPUS_CERITA", `Menghapus Cerita Kami: "${existing?.title || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
@@ -1426,7 +2146,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }),
       adminEmail: user?.email || "admin@coffeeverse.com",
       action,
-      details
+      details,
     };
     setCmsAuditLogs((prev) => [newLog, ...prev]);
     window.dispatchEvent(new Event("storage"));
@@ -1442,14 +2162,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       publishedAt: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
     };
     setCmsBlogs((prev) => [...prev, newItem]);
+    if (firebaseUser && role === "admin") saveBlogToFirestore(newItem);
     addCmsAuditLog("TAMBAH_BLOG", `Menambahkan artikel/panduan baru: "${post.title}"`);
     window.dispatchEvent(new Event("storage"));
   };
 
   const updateBlogPost = (id: string, updated: Partial<BlogPost>) => {
+    let updatedItem: BlogPost | null = null;
     setCmsBlogs((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+      prev.map((item) => {
+        if (item.id === id) {
+          updatedItem = { ...item, ...updated };
+          return updatedItem;
+        }
+        return item;
+      })
     );
+    if (updatedItem && firebaseUser && role === "admin") saveBlogToFirestore(updatedItem);
     const existing = cmsBlogs.find((b) => b.id === id);
     addCmsAuditLog("EDIT_BLOG", `Mengubah artikel/panduan: "${updated.title || existing?.title || id}"`);
     window.dispatchEvent(new Event("storage"));
@@ -1458,6 +2187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteBlogPost = (id: string) => {
     const existing = cmsBlogs.find((b) => b.id === id);
     setCmsBlogs((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser && role === "admin") deleteFirestoreDoc("blogPosts", id);
     addCmsAuditLog("HAPUS_BLOG", `Menghapus artikel/panduan: "${existing?.title || id}"`);
     window.dispatchEvent(new Event("storage"));
   };
@@ -1487,6 +2217,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setUser,
         allUsers,
         activityLogs,
+        livePresences,
         isAuthenticated: !!user,
         authReady,
         firebaseUser,
@@ -1526,6 +2257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         allOrders,
         placeOrder,
         updateOrderStatus,
+        redeemRewardPointsForCoupon,
         reviews,
         addReview,
         adminReplyReview,

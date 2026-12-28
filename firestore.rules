@@ -95,11 +95,14 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'name', 'email', 'phone', 'avatar', 'role', 'tier',
-          'rewardPoints', 'status', 'bio', 'createdAt', 'updatedAt'
+          'uid', 'name', 'username', 'email', 'phone', 'avatar', 'role', 'tier',
+          'rewardPoints', 'status', 'bio', 'gender', 'birthday', 'referralCode',
+          'addressesJson', 'pointsHistoryJson', 'isOnline', 'lastActiveAt',
+          'lastActivityPage', 'lastActivityDesc', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && isStrLen(data.name, 1, 120)
+        && isOptStr(data, 'username', 80)
         && isStrLen(data.email, 3, 200)
         && isOptStr(data, 'phone', 40)
         && isOptStr(data, 'avatar', 600)
@@ -108,6 +111,15 @@ service cloud.firestore {
         && isOptNum(data, 'rewardPoints')
         && data.status in ['Active', 'Suspended', 'Banned']
         && isOptStr(data, 'bio', 500)
+        && isOptStr(data, 'gender', 20)
+        && isOptStr(data, 'birthday', 30)
+        && isOptStr(data, 'referralCode', 40)
+        && isOptStr(data, 'addressesJson', 12000)
+        && isOptStr(data, 'pointsHistoryJson', 15000)
+        && isOptBool(data, 'isOnline')
+        && isOptStr(data, 'lastActiveAt', 80)
+        && isOptStr(data, 'lastActivityPage', 100)
+        && isOptStr(data, 'lastActivityDesc', 240)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -115,19 +127,34 @@ service cloud.firestore {
     function isValidOrder(data) {
       return data.keys().hasAll(['userId', 'orderNumber', 'status', 'totalAmount', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'userId', 'orderNumber', 'status', 'totalAmount', 'subtotal', 'discount',
-          'shippingFee', 'paymentMethod', 'deliveryAddress', 'itemCount', 'createdAt', 'updatedAt'
+          'userId', 'orderNumber', 'status', 'paymentStatus', 'totalAmount', 'subtotal', 'discount',
+          'shippingFee', 'taxAmount', 'pointsEarned', 'pointsUsed', 'pointsDiscountAmount',
+          'paymentMethod', 'courier', 'trackingNumber', 'customerName', 'customerEmail',
+          'customerPhone', 'deliveryAddress', 'notes', 'itemCount', 'orderSnapshotJson',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && isStrLen(data.orderNumber, 2, 64)
-        && data.status in ['Pending', 'Confirmed', 'Brewing', 'On Delivery', 'Completed', 'Cancelled']
+        && data.status in ['Pending', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Completed', 'Cancelled', 'Refunded']
+        && isOptStr(data, 'paymentStatus', 30)
         && data.totalAmount is number && data.totalAmount >= 0
         && isOptNum(data, 'subtotal')
         && isOptNum(data, 'discount')
         && isOptNum(data, 'shippingFee')
+        && isOptNum(data, 'taxAmount')
+        && isOptNum(data, 'pointsEarned')
+        && isOptNum(data, 'pointsUsed')
+        && isOptNum(data, 'pointsDiscountAmount')
         && isOptStr(data, 'paymentMethod', 80)
+        && isOptStr(data, 'courier', 120)
+        && isOptStr(data, 'trackingNumber', 80)
+        && isOptStr(data, 'customerName', 120)
+        && isOptStr(data, 'customerEmail', 200)
+        && isOptStr(data, 'customerPhone', 40)
         && isOptStr(data, 'deliveryAddress', 500)
+        && isOptStr(data, 'notes', 500)
         && isOptNum(data, 'itemCount')
+        && isOptStr(data, 'orderSnapshotJson', 25000)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -260,6 +287,24 @@ service cloud.firestore {
         && data.grantedAt is timestamp;
     }
 
+    function isValidSitePresence(data) {
+      return data.keys().hasAll(['sessionId', 'displayName', 'userType', 'currentPage', 'lastAction', 'isOnline', 'openedAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'sessionId', 'userId', 'displayName', 'userType', 'currentPage',
+          'lastAction', 'deviceLabel', 'isOnline', 'openedAt', 'updatedAt'
+        ])
+        && isValidId(data.sessionId)
+        && (!('userId' in data) || isValidId(data.userId))
+        && isStrLen(data.displayName, 1, 120)
+        && data.userType in ['guest', 'customer', 'admin']
+        && isStrLen(data.currentPage, 1, 100)
+        && isStrLen(data.lastAction, 1, 240)
+        && isOptStr(data, 'deviceLabel', 80)
+        && data.isOnline is bool
+        && data.openedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Health check probe doc (read-only ping)
@@ -307,8 +352,12 @@ service cloud.firestore {
             isOwner(userId) && isVerified()
             && incoming().role == existing().role
             && incoming().status == existing().status
-            && incoming().rewardPoints == existing().rewardPoints
-            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'avatar', 'bio', 'updatedAt'])
+            && (!('rewardPoints' in incoming()) || incoming().rewardPoints <= existing().rewardPoints + 5000)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'username', 'email', 'phone', 'avatar', 'bio', 'gender',
+              'birthday', 'addressesJson', 'rewardPoints', 'tier', 'pointsHistoryJson',
+              'isOnline', 'lastActiveAt', 'lastActivityPage', 'lastActivityDesc', 'updatedAt'
+            ])
           )
           || isAdmin()
         );
@@ -332,7 +381,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isValidId(orderId) && isVerified() && isValidOrder(incoming())
         && incoming().userId == request.auth.uid
-        && incoming().status == 'Pending'
+        && incoming().status in ['Pending', 'Processing']
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId) && isValidOrder(incoming())
@@ -344,7 +393,7 @@ service cloud.firestore {
           || (
             isVerified()
             && existing().userId == request.auth.uid
-            && !(existing().status in ['Completed', 'Cancelled'])
+            && !(existing().status in ['Completed', 'Cancelled', 'Refunded'])
             && incoming().status == 'Cancelled'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
@@ -436,6 +485,26 @@ service cloud.firestore {
         && incoming().adminUid == request.auth.uid
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    match /sitePresence/{sessionId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(sessionId) && isValidSitePresence(incoming())
+        && incoming().sessionId == sessionId
+        && incoming().openedAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('userId' in incoming()) || (isSignedIn() && incoming().userId == request.auth.uid));
+      allow update: if isValidId(sessionId) && isValidSitePresence(incoming())
+        && incoming().sessionId == existing().sessionId
+        && incoming().openedAt == existing().openedAt
+        && incoming().updatedAt == request.time
+        && (!('userId' in existing()) || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin())
+        && (!('userId' in incoming()) || (isSignedIn() && incoming().userId == request.auth.uid))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'userType', 'userId', 'currentPage',
+          'lastAction', 'deviceLabel', 'isOnline', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sessionId) && isAdmin();
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   AlertCircle,
   X,
   Smartphone,
+  Award,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { Address, Order } from "../types";
@@ -34,7 +35,18 @@ export const CheckoutView: React.FC = () => {
 
   const shippingFee = appliedCoupon?.type === "free_shipping" ? 0 : 15000;
   const taxAmount = Math.round(subtotal * 0.11);
-  const grandTotal = Math.max(0, subtotal + shippingFee + taxAmount - discountAmount);
+  const prePointsTotal = Math.max(0, subtotal + shippingFee + taxAmount - discountAmount);
+
+  // Reward Points Redemption (1 Pt = Rp 100)
+  const availablePoints = user ? Math.max(0, user.rewardPoints || 0) : 0;
+  const maxUsablePoints = Math.min(availablePoints, Math.floor(prePointsTotal / 100));
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
+
+  const actualPointsUsed = useRewardPoints ? Math.min(pointsToRedeem, maxUsablePoints) : 0;
+  const pointsDiscountAmount = actualPointsUsed * 100;
+  const grandTotal = Math.max(0, prePointsTotal - pointsDiscountAmount);
+  const estimatedPointsEarned = Math.floor(grandTotal / 1000);
 
   // Address State
   const primaryAddress = user?.addresses.find((a) => a.isPrimary) || user?.addresses[0] || {
@@ -50,6 +62,12 @@ export const CheckoutView: React.FC = () => {
   };
 
   const [selectedAddress, setSelectedAddress] = useState<Address>(primaryAddress);
+  React.useEffect(() => {
+    if (user?.addresses && user.addresses.length > 0 && selectedAddress.id === "addr-default") {
+      setSelectedAddress(user.addresses.find((a) => a.isPrimary) || user.addresses[0]);
+    }
+  }, [user?.addresses, selectedAddress.id]);
+
   const [selectedCourier, setSelectedCourier] = useState("CoffeeVerse Express Instant (30 Menit)");
   const [paymentMethod, setPaymentMethod] = useState<Order["paymentMethod"]>("QRIS");
   const [notes, setNotes] = useState("");
@@ -75,11 +93,11 @@ export const CheckoutView: React.FC = () => {
   const executeOrderPlacement = () => {
     setIsProcessingOrder(true);
     setTimeout(() => {
-      placeOrder(selectedAddress, paymentMethod, selectedCourier, notes);
+      placeOrder(selectedAddress, paymentMethod, selectedCourier, notes, actualPointsUsed);
       setIsProcessingOrder(false);
       setShowQrisModal(false);
       setCurrentView("order-tracking");
-    }, 1200);
+    }, 900);
   };
 
   const handleCreateNewAddress = (e: React.FormEvent) => {
@@ -262,6 +280,55 @@ export const CheckoutView: React.FC = () => {
             ))}
           </div>
 
+          {/* Reward Points Redemption */}
+          {user && (
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-500 shrink-0" />
+                  <div>
+                    <p className="font-bold text-zinc-900 dark:text-white">Gunakan Reward Points</p>
+                    <p className="text-[10px] text-zinc-500">
+                      Saldo: <strong className="text-amber-600 dark:text-amber-400">{availablePoints} Pts</strong> (1 Pt = Rp 100)
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={useRewardPoints}
+                  disabled={maxUsablePoints <= 0}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setUseRewardPoints(checked);
+                    if (checked) {
+                      setPointsToRedeem(maxUsablePoints);
+                    } else {
+                      setPointsToRedeem(0);
+                    }
+                  }}
+                  className="w-4 h-4 accent-amber-500 cursor-pointer disabled:opacity-40"
+                />
+              </div>
+
+              {useRewardPoints && maxUsablePoints > 0 && (
+                <div className="space-y-1.5 pt-1 border-t border-amber-500/20">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-zinc-600 dark:text-zinc-300">Poin dipakai: <strong>{actualPointsUsed} Pts</strong></span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">-{formatPrice(pointsDiscountAmount)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={maxUsablePoints}
+                    value={Math.min(pointsToRedeem || maxUsablePoints, maxUsablePoints)}
+                    onChange={(e) => setPointsToRedeem(Number(e.target.value))}
+                    className="w-full accent-amber-500 cursor-pointer"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400 pt-3 border-t border-zinc-100 dark:border-zinc-800">
             <div className="flex justify-between">
               <span>Subtotal Produk</span>
@@ -271,6 +338,12 @@ export const CheckoutView: React.FC = () => {
               <div className="flex justify-between text-emerald-500 font-bold">
                 <span>Diskon Promo</span>
                 <span>-{formatPrice(discountAmount)}</span>
+              </div>
+            )}
+            {pointsDiscountAmount > 0 && (
+              <div className="flex justify-between text-emerald-500 font-bold">
+                <span>Tukar {actualPointsUsed} Reward Points</span>
+                <span>-{formatPrice(pointsDiscountAmount)}</span>
               </div>
             )}
             <div className="flex justify-between">
@@ -286,6 +359,9 @@ export const CheckoutView: React.FC = () => {
               <span>Total Pembayaran</span>
               <span className="text-amber-600 dark:text-amber-400">{formatPrice(grandTotal)}</span>
             </div>
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold text-right">
+              + Estimasi perolehan +{estimatedPointsEarned} Reward Points
+            </p>
           </div>
 
           <button

@@ -193,9 +193,30 @@ export const AiBaristaView: React.FC = () => {
         }),
       });
 
-      const data = await response.json();
+      const rawBody = await response.text();
+      let data: {
+        error?: string;
+        reply?: string;
+        recommendedProductIds?: string[];
+        brewRecipe?: BrewRecipe | null;
+        followUpSuggestions?: string[];
+      } = {};
+
+      if (rawBody) {
+        try {
+          data = JSON.parse(rawBody);
+        } catch {
+          if (!response.ok || rawBody.trim().startsWith("The page") || rawBody.trim().startsWith("<")) {
+            throw new Error(
+              "Endpoint /api/ai-barista belum merespons JSON dari server. Pastikan folder api/ sudah ter-deploy di Vercel dan GEMINI_API_KEY sudah ditambahkan di Vercel Environment Variables."
+            );
+          }
+          throw new Error("Respons dari server AI Barista tidak valid.");
+        }
+      }
+
       if (!response.ok) {
-        throw new Error(data.error || "Gagal menghubungi AI Barista.");
+        throw new Error(data.error || `Gagal menghubungi AI Barista (HTTP ${response.status}).`);
       }
 
       const recIds: string[] = Array.isArray(data.recommendedProductIds)

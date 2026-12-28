@@ -10,11 +10,14 @@ import {
   ShieldCheck,
   ArrowLeft,
   Coffee,
+  Printer,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { InvoiceModal } from "../components/InvoiceModal";
 
 export const OrderTrackingView: React.FC = () => {
   const { orders, selectedOrderId, setCurrentView, formatPrice } = useApp();
+  const [showInvoiceModal, setShowInvoiceModal] = React.useState(false);
 
   const activeOrder = orders.find((o) => o.id === selectedOrderId) || orders[0];
 
@@ -35,7 +38,7 @@ export const OrderTrackingView: React.FC = () => {
   }
 
   const handleDownloadInvoice = () => {
-    alert(`Nota Invoice PDF untuk pesanan ${activeOrder.orderNumber} sedang diunduh!`);
+    setShowInvoiceModal(true);
   };
 
   return (
@@ -69,8 +72,8 @@ export const OrderTrackingView: React.FC = () => {
           onClick={handleDownloadInvoice}
           className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold px-4 py-2.5 rounded-2xl text-xs flex items-center gap-2 hover:opacity-90 transition-opacity self-start md:self-auto"
         >
-          <Download className="w-4 h-4" />
-          <span>Cetak Invoice PDF</span>
+          <Printer className="w-4 h-4" />
+          <span>Cetak Invoice / PDF</span>
         </button>
       </div>
 
@@ -178,6 +181,14 @@ export const OrderTrackingView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {showInvoiceModal && (
+        <InvoiceModal
+          order={activeOrder}
+          formatPrice={formatPrice}
+          onClose={() => setShowInvoiceModal(false)}
+        />
+      )}
     </div>
   );
 };

@@ -50,6 +50,7 @@ import {
   Coffee,
   Pin,
   Database,
+  Printer,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import {
@@ -57,7 +58,16 @@ import {
   DashboardTableSkeleton,
   DashboardChartSkeleton,
 } from "../components/SkeletonLoaders";
-import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost } from "../types";
+import { InvoiceModal } from "../components/InvoiceModal";
+import { MOCK_SYSTEM_LOGS } from "../data/mockData";
+import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost, Order, OrderStatus, CategorySlug } from "../types";
+import {
+  formatRelativeActivityTime,
+  formatSafeDateTime,
+  formatSafeTimeOnly,
+  isPresenceLive,
+  parseFlexibleTimestamp,
+} from "../utils/timeFormat";
 
 const parseMarkdownToHtml = (markdown: string): string => {
   if (!markdown) return "";
@@ -101,7 +111,6 @@ export const AdminDashboardView: React.FC = () => {
     categories,
     orders,
     coupons = [],
-    systemLogs = [],
     newsletterSubscribers = [],
     removeNewsletterSubscriber,
     addProduct,
@@ -120,6 +129,7 @@ export const AdminDashboardView: React.FC = () => {
     allUsers = [],
     allOrders = [],
     activityLogs = [],
+    livePresences = [],
     updateUserByAdmin,
     setUserStatusByAdmin,
     deleteUserByAdmin,
@@ -152,6 +162,14 @@ export const AdminDashboardView: React.FC = () => {
     "overview" | "users" | "products" | "orders" | "inventory" | "coupons" | "subscribers" | "profile" | "logs" | "cms-faq" | "cms-store" | "cms-story" | "cms-blog" | "cms-brew-guide"
   >("overview");
   const [isLoading, setIsLoading] = useState(false);
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const systemLogs = MOCK_SYSTEM_LOGS;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Blog / Guide CMS States
   const [showBlogModal, setShowBlogModal] = useState(false);
@@ -245,21 +263,33 @@ export const AdminDashboardView: React.FC = () => {
           type: "success",
         });
       } else {
+        const thumbUrl = editingProduct.thumbnail || "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80";
+        const slugVal = editingProduct.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "");
         addProduct({
           id: `prod-${Date.now()}`,
+          slug: slugVal || `prod-${Date.now()}`,
+          categoryId: "cat-1",
+          sku: `CV-${Date.now().toString().slice(-6)}`,
+          barcode: `8997${Date.now().toString().slice(-8)}`,
+          weightGrams: Number(editingProduct.weightGrams || 250),
+          gallery: editingProduct.gallery && editingProduct.gallery.length > 0 ? editingProduct.gallery : [thumbUrl],
+          isActive: true,
           name: editingProduct.name,
           categorySlug: editingProduct.categorySlug || "beans",
           price: Number(editingProduct.price),
           discountPrice: editingProduct.discountPrice ? Number(editingProduct.discountPrice) : undefined,
           description: editingProduct.description || "Kopi spesialti terbaik racikan roaster berpengalaman.",
-          thumbnail: editingProduct.thumbnail || "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80",
+          thumbnail: thumbUrl,
           stock: Number(editingProduct.stock || 50),
           isBestSeller: Boolean(editingProduct.isBestSeller),
           isFlashSale: Boolean(editingProduct.isFlashSale),
           rating: 5.0,
           reviewCount: 1,
           origin: editingProduct.origin || "Aceh Gayo, Sumatra",
-          roastingLevel: editingProduct.roastingLevel || "Medium Roast",
+          roastingLevel: editingProduct.roastingLevel || "Medium",
           tasteNotes: editingProduct.tasteNotes || ["Chocolate", "Caramel", "Floral"],
           brand: editingProduct.brand || "CoffeeVerse Roastery",
           grindSizeOptionAvailable: true,
@@ -860,7 +890,9 @@ export const AdminDashboardView: React.FC = () => {
 
         const activeCustomersCount = allUsers.filter((u) => u.status === "Active" && u.role === "customer").length;
         const suspendedCount = allUsers.filter((u) => u.status !== "Active").length;
-        const onlineCount = allUsers.filter((u) => u.isOnline).length;
+        const onlineCount = allUsers.filter((u) =>
+          isPresenceLive(u.lastActiveAt || u.lastLogin, u.isOnline, nowTick)
+        ).length;
 
         return (
           <div className="space-y-6">
@@ -1008,8 +1040,8 @@ export const AdminDashboardView: React.FC = () => {
                                     alt={u.name}
                                     className="w-10 h-10 rounded-2xl object-cover border border-amber-500/30"
                                   />
-                                  {u.isOnline && (
-                                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-zinc-900 rounded-full" />
+                                  {isPresenceLive(u.lastActiveAt || u.lastLogin, u.isOnline, nowTick) && (
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-zinc-900 rounded-full animate-pulse" />
                                   )}
                                 </div>
                                 <div>
@@ -1049,7 +1081,7 @@ export const AdminDashboardView: React.FC = () => {
                                     {u.status || "Active"}
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-zinc-400">Reg: {u.createdAt || "Baru"}</p>
+                                <p className="text-[10px] text-zinc-400">Reg: {formatSafeDateTime(u.createdAt)}</p>
                               </div>
                             </td>
 
@@ -1085,12 +1117,28 @@ export const AdminDashboardView: React.FC = () => {
 
                             {/* Last Activity */}
                             <td className="p-3">
-                              <div className="text-[10px] text-zinc-400">
-                                <p className="font-semibold text-zinc-700 dark:text-zinc-300">
-                                  {u.lastLogin ? new Date(u.lastLogin).toLocaleDateString("id-ID") : "Baru saja"}
-                                </p>
-                                <p>{u.isOnline ? "🟢 Sedang Online" : "Offline"}</p>
-                              </div>
+                              {(() => {
+                                const activityTs = u.lastActiveAt || u.lastLogin;
+                                const live = isPresenceLive(activityTs, u.isOnline, nowTick);
+                                return (
+                                  <div className="text-[10px] text-zinc-400 space-y-0.5">
+                                    <p className="font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                                      <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                      <span>{formatRelativeActivityTime(activityTs, nowTick)}</span>
+                                    </p>
+                                    {u.lastActivityDesc && (
+                                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-1 max-w-[190px]" title={u.lastActivityDesc}>
+                                        {u.lastActivityDesc}
+                                      </p>
+                                    )}
+                                    <p className={live ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                                      {live
+                                        ? `🟢 Online${u.lastActivityPage ? ` • ${u.lastActivityPage}` : ""}`
+                                        : `Offline • ${formatSafeDateTime(activityTs)}`}
+                                    </p>
+                                  </div>
+                                );
+                              })()}
                             </td>
 
                             {/* Action Buttons */}
@@ -1136,11 +1184,11 @@ export const AdminDashboardView: React.FC = () => {
                                 {/* Reset Password */}
                                 <button
                                   onClick={() => {
-                                    const res = resetUserPasswordByAdmin(u.id);
-                                    if (res.success) {
+                                    const tempPass = resetUserPasswordByAdmin(u.id);
+                                    if (tempPass) {
                                       addNotification({
                                         title: "Kata Sandi Di-reset",
-                                        message: res.message,
+                                        message: `Kata sandi sementara untuk ${u.name}: ${tempPass}`,
                                         type: "info",
                                       });
                                     }
@@ -1208,6 +1256,147 @@ export const AdminDashboardView: React.FC = () => {
                 {lowStockProducts.length} Produk
               </p>
               <span className="text-[10px] text-rose-500 font-bold">Perlu Restock Segera</span>
+            </div>
+          </div>
+
+          {/* Real-Time Aktivitas Terakhir Monitor */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Live Website Opens & Visitor Sessions */}
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-3 w-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                      Aktivitas Terakhir Website (Real-Time)
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      Otomatis tercatat setiap website dibuka atau berpindah halaman
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  {livePresences.filter((p) => isPresenceLive(p.updatedAt, p.isOnline, nowTick)).length} Sesi Aktif
+                </span>
+              </div>
+
+              {livePresences.length === 0 ? (
+                <p className="text-xs text-zinc-400 py-8 text-center">
+                  Menunggu sesi pembukaan website...
+                </p>
+              ) : (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {livePresences.slice(0, 10).map((p) => {
+                    const live = isPresenceLive(p.updatedAt, p.isOnline, nowTick);
+                    return (
+                      <div
+                        key={p.sessionId}
+                        className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${live ? "bg-emerald-500 animate-pulse" : "bg-zinc-400"}`} />
+                            <span className="font-black text-zinc-900 dark:text-white truncate">
+                              {p.displayName}
+                            </span>
+                            <span
+                              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                p.userType === "admin"
+                                  ? "bg-purple-500/15 text-purple-500"
+                                  : p.userType === "customer"
+                                  ? "bg-amber-500/15 text-amber-500"
+                                  : "bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
+                              }`}
+                            >
+                              {p.userType === "guest" ? "Tamu" : p.userType}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-300 truncate">
+                            {p.lastAction}
+                          </p>
+                          <p className="text-[10px] text-zinc-400">
+                            Halaman: <strong className="text-amber-600 dark:text-amber-400">{p.currentPage}</strong> • {p.deviceLabel || "Web Browser"}
+                          </p>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className={`text-[10px] font-bold block ${live ? "text-emerald-500" : "text-zinc-400"}`}>
+                            {formatRelativeActivityTime(p.updatedAt, nowTick)}
+                          </span>
+                          <span className="text-[9px] text-zinc-400 font-mono">
+                            {formatSafeTimeOnly(p.updatedAt)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Latest Logged User Activities */}
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-amber-500" />
+                  <div>
+                    <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                      Jejak Aktivitas Akun Terbaru
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      Riwayat buka situs, navigasi, login, keranjang, dan transaksi
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("logs")}
+                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline"
+                >
+                  Lihat Semua Log
+                </button>
+              </div>
+
+              {activityLogs.length === 0 ? (
+                <p className="text-xs text-zinc-400 py-8 text-center">Belum ada aktivitas tercatat.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {activityLogs.slice(0, 8).map((lg) => {
+                    const actor = allUsers.find((u) => u.id === lg.userId);
+                    return (
+                      <div
+                        key={lg.id}
+                        className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                              {lg.action}
+                            </span>
+                            <span className="font-bold text-zinc-900 dark:text-white truncate">
+                              {actor ? actor.name : lg.userId}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                            {lg.description}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="text-[10px] font-bold text-zinc-700 dark:text-zinc-300 block">
+                            {formatRelativeActivityTime(lg.timestamp, nowTick)}
+                          </span>
+                          <span className="text-[9px] text-zinc-400 font-mono">
+                            {formatSafeTimeOnly(lg.timestamp)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1298,26 +1487,39 @@ export const AdminDashboardView: React.FC = () => {
       {/* Orders Manager Tab */}
       {adminTab === "orders" && (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-4">
-          <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">Ubah Status Pesanan Pelanggan</h2>
+          <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">Ubah Status & Cetak Invoice Pesanan</h2>
           <div className="space-y-3">
             {orders.map((o) => (
               <div key={o.id} className="p-4 border border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
                 <div>
                   <p className="font-mono font-bold text-amber-600">{o.orderNumber}</p>
-                  <p className="text-zinc-500">{o.shippingAddress.recipientName} • Total {formatPrice(o.grandTotal)}</p>
+                  <p className="text-zinc-500">
+                    {o.shippingAddress.recipientName} • Total {formatPrice(o.grandTotal)} • {o.paymentMethod}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceOrder(o)}
+                    className="bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 text-amber-700 dark:text-amber-300 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak Invoice</span>
+                  </button>
                   <span className="font-bold text-zinc-500">Status:</span>
                   <select
                     value={o.orderStatus}
-                    onChange={(e) => updateOrderStatus(o.id, e.target.value as any)}
+                    onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
                     className="bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 font-extrabold text-zinc-900 dark:text-white focus:outline-none"
                   >
-                    <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
-                    <option value="Sedang Diproses">Sedang Diproses</option>
-                    <option value="Sedang Disangrai / Diseduh">Sedang Disangrai / Diseduh</option>
-                    <option value="Dalam Pengiriman">Dalam Pengiriman</option>
-                    <option value="Selesai">Selesai</option>
+                    <option value="Pending">Pending (Menunggu Pembayaran)</option>
+                    <option value="Processing">Processing (Diproses)</option>
+                    <option value="Packed">Packed (Dikemas di Roastery)</option>
+                    <option value="Shipped">Shipped (Dalam Pengiriman)</option>
+                    <option value="Delivered">Delivered (Tiba di Tujuan)</option>
+                    <option value="Completed">Completed (Selesai)</option>
+                    <option value="Cancelled">Cancelled (Dibatalkan)</option>
+                    <option value="Refunded">Refunded (Dana Dikembalikan)</option>
                   </select>
                 </div>
               </div>
@@ -1346,7 +1548,11 @@ export const AdminDashboardView: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  alert(`Berhasil mengirimkan voucher promo 20% ke ${newsletterSubscribers.length} email terdaftar!`);
+                  addNotification({
+                    title: "Promo Blast Terkirim",
+                    message: `Berhasil mengirimkan voucher promo 20% ke ${newsletterSubscribers.length} email terdaftar!`,
+                    type: "success",
+                  });
                 }}
                 disabled={newsletterSubscribers.length === 0}
                 className="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold px-4 py-2 rounded-2xl text-xs flex items-center gap-2 shadow-sm disabled:opacity-50"
@@ -2783,7 +2989,11 @@ export const AdminDashboardView: React.FC = () => {
                     l.details.toLowerCase().includes(q)
                   );
                 })
-                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+                .sort(
+                  (a, b) =>
+                    (parseFlexibleTimestamp(b.timestamp) ?? 0) -
+                    (parseFlexibleTimestamp(a.timestamp) ?? 0)
+                );
 
               if (allNormalized.length === 0) {
                 return (
@@ -2807,7 +3017,7 @@ export const AdminDashboardView: React.FC = () => {
                             {log.action}
                           </strong>
                           <span className="text-[10px] text-zinc-400 font-mono">
-                            {new Date(log.timestamp).toLocaleString("id-ID")}
+                            {formatRelativeActivityTime(log.timestamp, nowTick)} • {formatSafeDateTime(log.timestamp)}
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-600 dark:text-zinc-400 font-semibold">
@@ -3175,8 +3385,13 @@ export const AdminDashboardView: React.FC = () => {
                   <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Tags (Pisahkan dengan koma):</label>
                   <input
                     type="text"
-                    value={Array.isArray(editingBlog.tags) ? editingBlog.tags.join(", ") : (editingBlog.tags || "")}
-                    onChange={(e) => setEditingBlog(prev => ({ ...prev, tags: e.target.value }))}
+                    value={Array.isArray(editingBlog.tags) ? editingBlog.tags.join(", ") : ""}
+                    onChange={(e) =>
+                      setEditingBlog((prev) => ({
+                        ...prev,
+                        tags: e.target.value ? e.target.value.split(",").map((s) => s.trim()) : [],
+                      }))
+                    }
                     placeholder="v60, seduh, arabika, kopi"
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
                   />
@@ -3185,8 +3400,13 @@ export const AdminDashboardView: React.FC = () => {
                   <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Galeri Foto URL (Pisahkan dengan koma):</label>
                   <input
                     type="text"
-                    value={Array.isArray(editingBlog.galleryImages) ? editingBlog.galleryImages.join(", ") : (editingBlog.galleryImages || "")}
-                    onChange={(e) => setEditingBlog(prev => ({ ...prev, galleryImages: e.target.value }))}
+                    value={Array.isArray(editingBlog.galleryImages) ? editingBlog.galleryImages.join(", ") : ""}
+                    onChange={(e) =>
+                      setEditingBlog((prev) => ({
+                        ...prev,
+                        galleryImages: e.target.value ? e.target.value.split(",").map((s) => s.trim()) : [],
+                      }))
+                    }
                     placeholder="URL_FOTO_1, URL_FOTO_2, URL_FOTO_3"
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
                   />
@@ -3717,14 +3937,18 @@ export const AdminDashboardView: React.FC = () => {
                   <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Kategori Produk:</label>
                   <select
                     value={editingProduct?.categorySlug || "beans"}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, categorySlug: e.target.value })}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, categorySlug: e.target.value as CategorySlug })}
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none font-bold"
                   >
                     <option value="beans">Biji Kopi (Beans)</option>
-                    <option value="espresso">Espresso & Latte</option>
-                    <option value="non-coffee">Non-Coffee Drinks</option>
+                    <option value="espresso">Espresso Specialties</option>
+                    <option value="latte">Artisan Lattes</option>
+                    <option value="cappuccino">Velvet Cappuccino</option>
+                    <option value="cold-brew">Cold Brew & Nitro</option>
+                    <option value="manual-brew">Manual Brew V60</option>
+                    <option value="drip-bag">Drip Bags & Instant</option>
+                    <option value="snack">Pastry & Snacks</option>
                     <option value="equipment">Alat Seduh (Equipment)</option>
-                    <option value="pastry">Pastry & Snacks</option>
                   </select>
                 </div>
               </div>
@@ -3733,14 +3957,14 @@ export const AdminDashboardView: React.FC = () => {
                 <div>
                   <label className="font-bold text-zinc-800 dark:text-zinc-200 block mb-1">Tingkat Roasting:</label>
                   <select
-                    value={editingProduct?.roastingLevel || "Medium Roast"}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, roastingLevel: e.target.value })}
+                    value={editingProduct?.roastingLevel || "Medium"}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, roastingLevel: e.target.value as Product["roastingLevel"] })}
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none"
                   >
-                    <option value="Single Origin Light">Light Roast</option>
-                    <option value="Medium Roast">Medium Roast</option>
-                    <option value="Dark Roast">Dark Roast</option>
-                    <option value="House Blend">House Blend</option>
+                    <option value="Light">Light Roast</option>
+                    <option value="Medium">Medium Roast</option>
+                    <option value="Medium Dark">Medium Dark</option>
+                    <option value="Dark">Dark Roast</option>
                   </select>
                 </div>
 
@@ -4076,22 +4300,35 @@ export const AdminDashboardView: React.FC = () => {
                     <div>
                       <p className="text-zinc-400 text-[10px] uppercase font-bold">Tanggal Registrasi</p>
                       <p className="text-zinc-700 dark:text-zinc-300 font-semibold">
-                        {selectedDetailUser.createdAt || "Terbaru"}
+                        {formatSafeDateTime(selectedDetailUser.createdAt)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-zinc-400 text-[10px] uppercase font-bold">Login Terakhir</p>
+                      <p className="text-zinc-400 text-[10px] uppercase font-bold">Aktivitas Terakhir</p>
                       <p className="text-zinc-700 dark:text-zinc-300 font-semibold">
-                        {selectedDetailUser.lastLogin
-                          ? new Date(selectedDetailUser.lastLogin).toLocaleString("id-ID")
-                          : "Baru saja"}
+                        {formatRelativeActivityTime(
+                          selectedDetailUser.lastActiveAt || selectedDetailUser.lastLogin,
+                          nowTick
+                        )}{" "}
+                        ({formatSafeDateTime(selectedDetailUser.lastActiveAt || selectedDetailUser.lastLogin)})
                       </p>
                     </div>
                     <div>
                       <p className="text-zinc-400 text-[10px] uppercase font-bold">Status Kehadiran</p>
-                      <p className={selectedDetailUser.isOnline ? "text-emerald-500 font-bold" : "text-zinc-400"}>
-                        {selectedDetailUser.isOnline ? "🟢 Online saat ini" : "Offline"}
-                      </p>
+                      {(() => {
+                        const live = isPresenceLive(
+                          selectedDetailUser.lastActiveAt || selectedDetailUser.lastLogin,
+                          selectedDetailUser.isOnline,
+                          nowTick
+                        );
+                        return (
+                          <p className={live ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                            {live
+                              ? `🟢 Online${selectedDetailUser.lastActivityPage ? ` (${selectedDetailUser.lastActivityPage})` : ""}`
+                              : "Offline"}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -4121,7 +4358,7 @@ export const AdminDashboardView: React.FC = () => {
                             </div>
                             <p className="text-zinc-800 dark:text-zinc-200 font-semibold">{addr.recipientName} ({addr.phone})</p>
                             <p className="text-zinc-400 text-[11px]">
-                              {addr.addressLine}, {addr.city}, {addr.province} {addr.postalCode}
+                              {addr.fullAddress}, {addr.city}, {addr.province} {addr.postalCode}
                             </p>
                           </div>
                         ))}
@@ -4147,17 +4384,17 @@ export const AdminDashboardView: React.FC = () => {
                         >
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-amber-600 dark:text-amber-400">{ord.id}</span>
+                              <span className="font-bold text-amber-600 dark:text-amber-400">{ord.orderNumber || ord.id}</span>
                               <span className="text-[10px] text-zinc-400">{ord.createdAt}</span>
                             </div>
                             <p className="text-zinc-500 text-[10px] mt-0.5">
-                              {ord.items.map((i) => `${i.name} (x${i.quantity})`).join(", ")}
+                              {ord.items.map((i) => `${i.product.name} (x${i.quantity})`).join(", ")}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="font-black text-zinc-900 dark:text-white">{formatPrice(ord.grandTotal)}</p>
                             <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                              {ord.status}
+                              {ord.orderStatus}
                             </span>
                           </div>
                         </div>
@@ -4210,10 +4447,10 @@ export const AdminDashboardView: React.FC = () => {
                         >
                           <div>
                             <span className="font-bold text-amber-500">{lg.action}</span>
-                            <p className="text-zinc-600 dark:text-zinc-300">{lg.details}</p>
+                            <p className="text-zinc-600 dark:text-zinc-300">{lg.description}</p>
                           </div>
-                          <span className="text-zinc-400 text-[10px]">
-                            {new Date(lg.timestamp).toLocaleTimeString("id-ID")}
+                          <span className="text-zinc-400 text-[10px] text-right">
+                            {formatRelativeActivityTime(lg.timestamp, nowTick)} • {formatSafeTimeOnly(lg.timestamp)}
                           </span>
                         </div>
                       ))
@@ -4343,6 +4580,14 @@ export const AdminDashboardView: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {invoiceOrder && (
+        <InvoiceModal
+          order={invoiceOrder}
+          formatPrice={formatPrice}
+          onClose={() => setInvoiceOrder(null)}
+        />
       )}
     </div>
   );

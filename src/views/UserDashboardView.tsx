@@ -18,9 +18,14 @@ import {
   Save,
   CheckCircle2,
   X,
+  Printer,
+  Gift,
+  Sparkles,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { DashboardTableSkeleton, ProductGridSkeleton } from "../components/SkeletonLoaders";
+import { InvoiceModal } from "../components/InvoiceModal";
+import { Order, UserProfile } from "../types";
 import { AnimatePresence, motion } from "motion/react";
 
 export const UserDashboardView: React.FC = () => {
@@ -39,16 +44,29 @@ export const UserDashboardView: React.FC = () => {
     deleteAddress,
     addNotification,
     getUserProfileCompletion,
+    redeemRewardPointsForCoupon,
   } = useApp();
-  const [activeTab, setActiveTab] = useState<"orders" | "wishlist" | "addresses" | "profile" | "security">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "rewards" | "wishlist" | "addresses" | "profile" | "security">("orders");
   const [isLoading, setIsLoading] = useState(false);
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
-  // Profile Edit state
+  // Profile Edit state (kept synchronized whenever user updates or reloads)
   const [profileName, setProfileName] = useState(user?.name || "");
+  const [profileUsername, setProfileUsername] = useState(user?.username || "");
   const [profileEmail, setProfileEmail] = useState(user?.email || "");
   const [profilePhone, setProfilePhone] = useState(user?.phone || "");
   const [profileAvatar, setProfileAvatar] = useState(user?.avatar || "");
+  const [profileBio, setProfileBio] = useState(user?.bio || "");
+  const [profileGender, setProfileGender] = useState<UserProfile["gender"] | "">(user?.gender || "");
+  const [profileBirthday, setProfileBirthday] = useState(user?.birthday || "");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
+  const [profileErrorMsg, setProfileErrorMsg] = useState("");
+
+  // Password Change State
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordStatus, setPasswordStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // New Address State
   const [showAddAddressModal, setShowAddAddressModal] = useState(false);
@@ -60,29 +78,92 @@ export const UserDashboardView: React.FC = () => {
   const [newAddrProvince, setNewAddrProvince] = useState("DKI Jakarta");
   const [newAddrPostal, setNewAddrPostal] = useState("12190");
 
-  const handleTabChange = (tab: "orders" | "wishlist" | "addresses" | "profile" | "security") => {
+  React.useEffect(() => {
+    if (!user) return;
+    setProfileName(user.name || "");
+    setProfileUsername(user.username || "");
+    setProfileEmail(user.email || "");
+    setProfilePhone(user.phone || "");
+    setProfileAvatar(user.avatar || "");
+    setProfileBio(user.bio || "");
+    setProfileGender(user.gender || "");
+    setProfileBirthday(user.birthday || "");
+    setNewAddrRecipient(user.name || "");
+    setNewAddrPhone(user.phone || "");
+  }, [user]);
+
+  const handleTabChange = (tab: "orders" | "rewards" | "wishlist" | "addresses" | "profile" | "security") => {
     setActiveTab(tab);
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-    }, 250);
+    }, 220);
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    setProfileErrorMsg("");
+    if (!profileName.trim() || !profileEmail.trim()) {
+      setProfileErrorMsg("Nama lengkap dan alamat email wajib diisi.");
+      return;
+    }
     updateProfile({
-      name: profileName,
-      email: profileEmail,
-      phone: profilePhone,
-      avatar: profileAvatar,
+      name: profileName.trim(),
+      username: profileUsername.trim() || profileEmail.trim().split("@")[0],
+      email: profileEmail.trim().toLowerCase(),
+      phone: profilePhone.trim(),
+      avatar: profileAvatar.trim() || user?.avatar || "",
+      bio: profileBio.trim(),
+      gender: profileGender || undefined,
+      birthday: profileBirthday.trim(),
     });
-    setSaveSuccessMsg("Profil pengguna berhasil diperbarui!");
+    setSaveSuccessMsg("Semua informasi akun berhasil disimpan permanen dan tersinkronisasi!");
     addNotification({
       title: "Profil Diperbarui",
-      message: "Data diri dan foto profil Anda telah berhasil disimpan.",
+      message: "Data diri, kontak, dan foto profil Anda telah berhasil disimpan.",
       type: "success",
     });
-    setTimeout(() => setSaveSuccessMsg(""), 4000);
+    setTimeout(() => setSaveSuccessMsg(""), 4500);
+  };
+
+  const handlePasswordChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordStatus(null);
+    if (user?.password && oldPassword !== user.password) {
+      setPasswordStatus({ type: "error", text: "Kata sandi lama tidak sesuai." });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordStatus({ type: "error", text: "Kata sandi baru minimal 6 karakter." });
+      return;
+    }
+    if (confirmPassword && newPassword !== confirmPassword) {
+      setPasswordStatus({ type: "error", text: "Konfirmasi kata sandi baru tidak cocok." });
+      return;
+    }
+    updateProfile({ password: newPassword });
+    setOldPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordStatus({ type: "success", text: "Kata sandi akun berhasil diperbarui dan tersimpan!" });
+    addNotification({
+      title: "Kata Sandi Diperbarui",
+      message: "Kata sandi akun Anda telah diperbarui dan tersimpan.",
+      type: "success",
+    });
+  };
+
+  const handleRedeemReward = (
+    pointsCost: number,
+    title: string,
+    template: { type: "percentage" | "fixed" | "free_shipping"; value: number; minPurchase?: number; maxDiscount?: number }
+  ) => {
+    const res = redeemRewardPointsForCoupon(pointsCost, title, template);
+    addNotification({
+      title: res.success ? "Reward Points Berhasil Ditukar!" : "Poin Belum Mencukupi",
+      message: res.message,
+      type: res.success ? "reward" : "error",
+    });
   };
 
   const handleCreateAddress = (e: React.FormEvent) => {
@@ -112,6 +193,11 @@ export const UserDashboardView: React.FC = () => {
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
   const totalSpending = orders.reduce((acc, o) => acc + (o.paymentStatus === "Paid" ? o.grandTotal : 0), 0);
   const completionScore = getUserProfileCompletion(user);
+
+  const currentPoints = user.rewardPoints || 0;
+  const nextTierTarget = currentPoints < 500 ? 500 : currentPoints < 1500 ? 1500 : currentPoints < 3500 ? 3500 : 3500;
+  const nextTierName = currentPoints < 500 ? "Gold" : currentPoints < 1500 ? "Platinum" : currentPoints < 3500 ? "Black Diamond" : "Max Tier";
+  const tierProgress = Math.min(100, Math.round((currentPoints / nextTierTarget) * 100));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -214,6 +300,19 @@ export const UserDashboardView: React.FC = () => {
 
         <motion.button
           whileTap={{ scale: 0.96 }}
+          onClick={() => handleTabChange("rewards")}
+          className={`px-4 py-2 rounded-2xl flex items-center gap-2 whitespace-nowrap transition-all ${
+            activeTab === "rewards"
+              ? "bg-amber-500 text-zinc-950 shadow-md font-extrabold"
+              : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800"
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Reward Points ({currentPoints})</span>
+        </motion.button>
+
+        <motion.button
+          whileTap={{ scale: 0.96 }}
           onClick={() => handleTabChange("wishlist")}
           className={`px-4 py-2 rounded-2xl flex items-center gap-2 whitespace-nowrap transition-all ${
             activeTab === "wishlist"
@@ -292,27 +391,166 @@ export const UserDashboardView: React.FC = () => {
                       {order.orderStatus}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-500">Tanggal: {order.createdAt}</p>
+                  <p className="text-xs text-zinc-500">
+                    Tanggal: {new Date(order.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                  </p>
                   <p className="text-xs font-bold text-zinc-900 dark:text-white">
                     {order.items.length} item • Total: {formatPrice(order.grandTotal)}
+                    {order.pointsEarned > 0 && (
+                      <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                        (+{order.pointsEarned} Pts)
+                      </span>
+                    )}
                   </p>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setSelectedOrderId(order.id);
-                    setCurrentView("order-tracking");
-                  }}
-                  className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1 hover:opacity-90 transition-opacity"
-                >
-                  <span>Lacak Pesanan</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => setInvoiceOrder(order)}
+                    className="bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 text-amber-700 dark:text-amber-300 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak Invoice</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedOrderId(order.id);
+                      setCurrentView("order-tracking");
+                    }}
+                    className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1 hover:opacity-90 transition-opacity"
+                  >
+                    <span>Lacak Pesanan</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))
           ) : (
             <p className="text-xs text-zinc-500 italic text-center py-12">Belum ada riwayat transaksi.</p>
           )}
+        </div>
+      )}
+
+      {activeTab === "rewards" && (
+        <div className="space-y-6">
+          {/* Tier Progress & Balance Card */}
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" /> CoffeeVerse Loyalty Club
+                </p>
+                <h3 className="text-2xl font-black text-zinc-900 dark:text-white mt-1">
+                  {currentPoints} <span className="text-sm font-semibold text-zinc-500">Reward Points</span>
+                </h3>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Setara diskon langsung hingga <strong className="text-zinc-900 dark:text-white">{formatPrice(currentPoints * 100)}</strong> saat Checkout, atau tukar dengan voucher eksklusif di bawah ini.
+                </p>
+              </div>
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 text-right shrink-0">
+                <p className="text-[10px] font-bold uppercase text-zinc-500">Tier Member</p>
+                <p className="text-lg font-black text-amber-600 dark:text-amber-400">{user.tier}</p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px] font-bold text-zinc-600 dark:text-zinc-400">
+                <span>Progres Menuju {nextTierName}</span>
+                <span>{currentPoints} / {nextTierTarget} Pts ({tierProgress}%)</span>
+              </div>
+              <div className="w-full h-2.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-500"
+                  style={{ width: `${tierProgress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Redeem Rewards Catalog */}
+          <div className="space-y-3">
+            <h4 className="font-extrabold text-sm text-zinc-900 dark:text-white flex items-center gap-2">
+              <Gift className="w-4 h-4 text-amber-500" /> Tukar Reward Points Jadi Voucher
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                {
+                  pointsCost: 100,
+                  title: "Voucher Diskon Rp 15.000",
+                  desc: "Potongan langsung Rp 15.000 tanpa minimum belanja.",
+                  template: { type: "fixed" as const, value: 15000, minPurchase: 0 },
+                },
+                {
+                  pointsCost: 250,
+                  title: "Voucher Diskon 20% Kopi",
+                  desc: "Diskon 20% (maks. Rp 40.000) untuk semua menu & biji kopi.",
+                  template: { type: "percentage" as const, value: 20, minPurchase: 50000, maxDiscount: 40000 },
+                },
+                {
+                  pointsCost: 400,
+                  title: "Gratis Ongkir Instant",
+                  desc: "Bebas biaya pengiriman CoffeeVerse Express di pesanan berikutnya.",
+                  template: { type: "free_shipping" as const, value: 15000, minPurchase: 30000 },
+                },
+              ].map((rw) => {
+                const canRedeem = currentPoints >= rw.pointsCost;
+                return (
+                  <div
+                    key={rw.title}
+                    className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm"
+                  >
+                    <div className="space-y-1.5">
+                      <span className="inline-block bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-black px-2.5 py-0.5 rounded-full">
+                        {rw.pointsCost} Pts
+                      </span>
+                      <h5 className="font-bold text-sm text-zinc-900 dark:text-white">{rw.title}</h5>
+                      <p className="text-xs text-zinc-500 leading-relaxed">{rw.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!canRedeem}
+                      onClick={() => handleRedeemReward(rw.pointsCost, rw.title, rw.template)}
+                      className="w-full bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 text-zinc-950 font-bold py-2.5 rounded-xl text-xs transition-colors"
+                    >
+                      {canRedeem ? "Tukar & Pasang Voucher" : `Kurang ${rw.pointsCost - currentPoints} Pts`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Points History */}
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm space-y-4">
+            <h4 className="font-extrabold text-sm text-zinc-900 dark:text-white flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-500" /> Riwayat Perolehan & Penukaran Poin
+            </h4>
+            {user.pointsHistory && user.pointsHistory.length > 0 ? (
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {user.pointsHistory.map((log) => (
+                  <div key={log.id} className="py-3 flex items-center justify-between gap-4 text-xs">
+                    <div>
+                      <p className="font-bold text-zinc-900 dark:text-white">{log.description}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-mono font-black shrink-0 ${
+                        log.points >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"
+                      }`}
+                    >
+                      {log.points >= 0 ? `+${log.points}` : log.points} Pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500 italic py-4">
+                Belum ada riwayat poin tercatat. Selesaikan pesanan pertama untuk mendapatkan Reward Points otomatis!
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -392,7 +630,7 @@ export const UserDashboardView: React.FC = () => {
           <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
             <div>
               <h3 className="font-black text-base text-zinc-900 dark:text-white font-display">Pengaturan Profile Pengguna</h3>
-              <p className="text-xs text-zinc-500">Perbarui identitas akun, email, dan foto profil Anda.</p>
+              <p className="text-xs text-zinc-500">Perbarui seluruh informasi akun Anda. Data otomatis tersimpan dan tetap ada saat masuk kembali.</p>
             </div>
             <span className="bg-amber-500/10 text-amber-500 text-xs font-bold px-3 py-1 rounded-full uppercase">
               {user.role}
@@ -403,6 +641,12 @@ export const UserDashboardView: React.FC = () => {
             <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-2xl text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               <span>{saveSuccessMsg}</span>
+            </div>
+          )}
+
+          {profileErrorMsg && (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-2xl text-xs font-bold">
+              {profileErrorMsg}
             </div>
           )}
 
@@ -438,24 +682,74 @@ export const UserDashboardView: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Nomor Telepon / WhatsApp:</label>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Username:</label>
                 <input
                   type="text"
                   required
+                  value={profileUsername}
+                  onChange={(e) => setProfileUsername(e.target.value)}
+                  className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Alamat Email:</label>
+                <input
+                  type="email"
+                  required
+                  value={profileEmail}
+                  onChange={(e) => setProfileEmail(e.target.value)}
+                  className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Nomor Telepon / WhatsApp:</label>
+                <input
+                  type="text"
                   value={profilePhone}
                   onChange={(e) => setProfilePhone(e.target.value)}
+                  placeholder="+62 812-xxxx-xxxx"
+                  className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Jenis Kelamin:</label>
+                <select
+                  value={profileGender}
+                  onChange={(e) => setProfileGender(e.target.value as UserProfile["gender"] | "")}
+                  className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
+                >
+                  <option value="">Pilih Jenis Kelamin</option>
+                  <option value="Male">Laki-laki</option>
+                  <option value="Female">Perempuan</option>
+                  <option value="Other">Lainnya</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Tanggal Lahir:</label>
+                <input
+                  type="date"
+                  value={profileBirthday}
+                  onChange={(e) => setProfileBirthday(e.target.value)}
                   className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Alamat Email:</label>
-              <input
-                type="email"
-                required
-                value={profileEmail}
-                onChange={(e) => setProfileEmail(e.target.value)}
+              <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Bio / Selera Kopi:</label>
+              <textarea
+                rows={3}
+                value={profileBio}
+                onChange={(e) => setProfileBio(e.target.value)}
+                placeholder="Ceritakan profil seduh atau kopi favorit Anda..."
                 className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -474,23 +768,25 @@ export const UserDashboardView: React.FC = () => {
       {activeTab === "security" && (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 space-y-4 max-w-md shadow-sm">
           <h3 className="font-bold text-sm text-zinc-900 dark:text-white">Ubah Password & Keamanan Akun</h3>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              addNotification({
-                title: "Kata Sandi Berhasil Diperbarui",
-                message: "Kata sandi akun Anda telah diperbarui secara aman.",
-                type: "success",
-              });
-              alert("Kata sandi berhasil diubah!");
-            }}
-            className="space-y-3 text-xs"
-          >
+          {passwordStatus && (
+            <div
+              className={`p-3 rounded-2xl text-xs font-bold ${
+                passwordStatus.type === "success"
+                  ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                  : "bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {passwordStatus.text}
+            </div>
+          )}
+          <form onSubmit={handlePasswordChange} className="space-y-3 text-xs">
             <div>
               <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Password Lama:</label>
               <input
                 type="password"
-                required
+                required={Boolean(user.password)}
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
@@ -500,7 +796,22 @@ export const UserDashboardView: React.FC = () => {
               <input
                 type="password"
                 required
-                placeholder="••••••••"
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimal 6 karakter"
+                className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">Konfirmasi Password Baru:</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Ulangi password baru"
                 className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -607,6 +918,14 @@ export const UserDashboardView: React.FC = () => {
         </div>
       )}
         </>
+      )}
+
+      {invoiceOrder && (
+        <InvoiceModal
+          order={invoiceOrder}
+          formatPrice={formatPrice}
+          onClose={() => setInvoiceOrder(null)}
+        />
       )}
     </div>
   );

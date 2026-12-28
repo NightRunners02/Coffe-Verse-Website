@@ -27,11 +27,12 @@
     },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private customer or admin account profile containing PII (email, phone, addresses).",
+      "description": "Private customer or admin account profile containing PII (email, phone, addresses, reward points).",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 80 },
         "email": { "type": "string", "maxLength": 200 },
         "phone": { "type": "string", "maxLength": 40 },
         "avatar": { "type": "string", "maxLength": 600 },
@@ -40,6 +41,15 @@
         "rewardPoints": { "type": "number" },
         "status": { "type": "string", "enum": ["Active", "Suspended", "Banned"] },
         "bio": { "type": "string", "maxLength": 500 },
+        "gender": { "type": "string", "maxLength": 20 },
+        "birthday": { "type": "string", "maxLength": 30 },
+        "referralCode": { "type": "string", "maxLength": 40 },
+        "addressesJson": { "type": "string", "maxLength": 12000 },
+        "pointsHistoryJson": { "type": "string", "maxLength": 15000 },
+        "isOnline": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "maxLength": 80 },
+        "lastActivityPage": { "type": "string", "maxLength": 100 },
+        "lastActivityDesc": { "type": "string", "maxLength": 240 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -47,19 +57,31 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Customer coffee order scoped to owner UID and visible to admins.",
+      "description": "Customer coffee order scoped to owner UID and visible to admins, with full invoice snapshot.",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
         "orderNumber": { "type": "string", "maxLength": 64 },
-        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Brewing", "On Delivery", "Completed", "Cancelled"] },
+        "status": { "type": "string", "enum": ["Pending", "Processing", "Packed", "Shipped", "Delivered", "Completed", "Cancelled", "Refunded"] },
+        "paymentStatus": { "type": "string", "maxLength": 30 },
         "totalAmount": { "type": "number" },
         "subtotal": { "type": "number" },
         "discount": { "type": "number" },
         "shippingFee": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "pointsEarned": { "type": "number" },
+        "pointsUsed": { "type": "number" },
+        "pointsDiscountAmount": { "type": "number" },
         "paymentMethod": { "type": "string", "maxLength": 80 },
+        "courier": { "type": "string", "maxLength": 120 },
+        "trackingNumber": { "type": "string", "maxLength": 80 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
         "deliveryAddress": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 500 },
         "itemCount": { "type": "number" },
+        "orderSnapshotJson": { "type": "string", "maxLength": 25000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -215,6 +237,24 @@
         "grantedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "grantedAt"]
+    },
+    "SitePresence": {
+      "title": "SitePresence",
+      "description": "Real-time non-PII website session presence for live Last Activity monitoring by admins.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userType": { "type": "string", "enum": ["guest", "customer", "admin"] },
+        "currentPage": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lastAction": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "deviceLabel": { "type": "string", "maxLength": 80 },
+        "isOnline": { "type": "boolean" },
+        "openedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "displayName", "userType", "currentPage", "lastAction", "isOnline", "openedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -269,6 +309,10 @@
     "/cmsAuditLogs/{logId}": {
       "schema": { "$ref": "#/entities/CmsAuditLog" },
       "description": "Admin-only immutable audit trail for CMS operations."
+    },
+    "/sitePresence/{sessionId}": {
+      "schema": { "$ref": "#/entities/SitePresence" },
+      "description": "Real-time non-PII website open and page activity presence readable only by admins."
     }
   }
 }

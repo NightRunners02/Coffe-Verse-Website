@@ -34,9 +34,35 @@ export interface UserProfile {
   addresses: Address[];
   createdAt: string;
   lastLogin?: string;
+  lastActiveAt?: string;
+  lastActivityPage?: string;
+  lastActivityDesc?: string;
   isOnline?: boolean;
   password?: string;
   recentlyViewedIds?: string[];
+  pointsHistory?: RewardPointLog[];
+}
+
+export interface SitePresence {
+  id: string; // sessionId
+  sessionId: string;
+  userId?: string;
+  displayName: string;
+  userType: "guest" | "customer" | "admin";
+  currentPage: string;
+  lastAction: string;
+  deviceLabel?: string;
+  isOnline: boolean;
+  openedAt: string;
+  updatedAt: string;
+}
+
+export interface RewardPointLog {
+  id: string;
+  type: "earn" | "redeem" | "adjust";
+  points: number;
+  description: string;
+  createdAt: string;
 }
 
 export interface Address {
@@ -171,6 +197,8 @@ export interface Order {
   trackingNumber: string;
   notes?: string;
   pointsEarned: number;
+  pointsUsed?: number;
+  pointsDiscountAmount?: number;
 }
 
 export interface Review {
