@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from "firebase/auth";
+import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL } from "../lib/firebase";
+import {
+  syncFirebaseUserProfile,
+  fetchPublicCatalogSnapshot,
+  seedInitialCatalogToFirestore,
+  saveNewsletterToFirestore,
+} from "../services/firestoreService";
 import {
   UserProfile,
   UserStatus,
@@ -82,7 +90,12 @@ interface AppContextType {
   allUsers: UserProfile[];
   activityLogs: UserActivityLog[];
   isAuthenticated: boolean;
+  authReady: boolean;
+  firebaseUser: FirebaseUser | null;
+  isSyncingFirestore: boolean;
   login: (email: string, password: string, targetRole?: Role) => { success: boolean; message: string };
+  loginWithGoogle: (targetRole?: Role) => Promise<{ success: boolean; message: string }>;
+  seedFirestoreData: () => Promise<{ success: boolean; count: number; message: string }>;
   logout: () => void;
   register: (name: string, email: string, phone: string, password?: string) => void;
   updateProfile: (updated: Partial<UserProfile>) => void;
@@ -147,6 +160,8 @@ interface AppContextType {
   // Notifications
   notifications: AppNotification[];
   unreadNotificationCount: number;
+  notification: { id?: string; title?: string; message: string; type?: string } | null;
+  clearNotification: () => void;
   addNotification: (notif: { id?: string; title?: string; message: string; type?: string; linkUrl?: string }) => void;
   setNotification: (notif: { id?: string; title?: string; message: string; type?: string; linkUrl?: string }) => void;
   markNotificationAsRead: (id: string) => void;
@@ -420,6 +435,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Multi-user state & isolated storage
   const [allUsers, setAllUsers] = useState<UserProfile[]>(() => loadStorage("coffeeverse_allUsers", INITIAL_ALL_USERS));
   const [user, setUser] = useState<UserProfile | null>(() => loadStorage("coffeeverse_user", null));
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [isSyncingFirestore, setIsSyncingFirestore] = useState<boolean>(false);
+  const [toastNotification, setToastNotification] = useState<{
+    id?: string;
+    title?: string;
+    message: string;
+    type?: string;
+  } | null>(null);
   const [userCarts, setUserCarts] = useState<Record<string, CartItem[]>>(() => loadStorage("coffeeverse_userCarts", { "usr-101": [] }));
   const [userWishlists, setUserWishlists] = useState<Record<string, string[]>>(() => loadStorage("coffeeverse_userWishlists", { "usr-101": ["c1", "c3"] }));
   const [activityLogs, setActivityLogs] = useState<UserActivityLog[]>(() => loadStorage("coffeeverse_activityLogs", [
@@ -524,6 +548,124 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isDarkMode]);
 
+  // Firebase Auth listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        try {
+          const syncedProfile = await syncFirebaseUserProfile(fbUser);
+          setUser(syncedProfile);
+          setRole(syncedProfile.role);
+          setAllUsers((prev) => {
+            const exists = prev.some((u) => u.id === syncedProfile.id);
+            return exists
+              ? prev.map((u) => (u.id === syncedProfile.id ? { ...u, ...syncedProfile } : u))
+              : [syncedProfile, ...prev];
+          });
+        } catch (err) {
+          console.warn("Firebase user sync skipped:", err);
+        }
+      }
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // One-shot public catalog read from Firestore (keeps local fallback if collection is empty)
+  useEffect(() => {
+    let active = true;
+    const syncCatalog = async () => {
+      setIsSyncingFirestore(true);
+      try {
+        const snapshot = await fetchPublicCatalogSnapshot();
+        if (!active) return;
+
+        if (snapshot.products.length > 0) {
+          setProducts((prev) => {
+            const merged = new Map<string, Product>();
+            prev.forEach((p) => merged.set(p.id, p));
+            snapshot.products.forEach((fp) => {
+              if (!fp.id) return;
+              const base = merged.get(fp.id);
+              const raw = fp as Record<string, unknown>;
+              merged.set(fp.id, {
+                ...(base || {
+                  id: fp.id,
+                  name: String(fp.name || "CoffeeVerse Blend"),
+                  slug: String(fp.slug || fp.id),
+                  categoryId: "cat-1",
+                  categorySlug: (fp.categorySlug || "espresso") as Product["categorySlug"],
+                  brand: String(fp.brand || "CoffeeVerse"),
+                  price: Number(fp.price || 45000),
+                  stock: Number(fp.stock || 20),
+                  sku: `CV-${fp.id.toUpperCase()}`,
+                  barcode: `899000${fp.id}`,
+                  weightGrams: 250,
+                  description: String(fp.description || ""),
+                  thumbnail: String(fp.thumbnail || ""),
+                  gallery: [],
+                  rating: Number(fp.rating || 4.8),
+                  reviewCount: Number(fp.reviewCount || 0),
+                  totalSold: 0,
+                  isActive: true,
+                }),
+                ...fp,
+                roastingLevel: (raw.roastLevel as Product["roastingLevel"]) || base?.roastingLevel,
+              });
+            });
+            return Array.from(merged.values());
+          });
+        }
+
+        if (snapshot.faqs.length > 0) {
+          setCmsFaqs(snapshot.faqs);
+        }
+        if (snapshot.stores.length > 0) {
+          setCmsStores(snapshot.stores);
+        }
+        if (snapshot.stories.length > 0) {
+          setCmsStories(snapshot.stories);
+        }
+        if (snapshot.blogs.length > 0) {
+          setCmsBlogs(snapshot.blogs);
+        }
+        if (snapshot.coupons.length > 0) {
+          setCoupons((prev) => {
+            const byId = new Map<string, Coupon>(prev.map((c) => [c.id, c]));
+            snapshot.coupons.forEach((c) => {
+              if (!c.id) return;
+              const raw = c as unknown as Record<string, unknown>;
+              const existing = byId.get(c.id);
+              byId.set(c.id, {
+                id: c.id,
+                code: c.code || existing?.code || "PROMO",
+                description: c.description || existing?.description || "",
+                type: (c.type || (raw.discountType === "fixed" ? "fixed" : existing?.type || "percentage")) as Coupon["type"],
+                value: Number(c.value ?? existing?.value ?? 10),
+                minPurchase: Number(c.minPurchase ?? raw.minOrder ?? existing?.minPurchase ?? 0),
+                maxDiscount: Number(c.maxDiscount ?? existing?.maxDiscount ?? 0),
+                expirationDate: c.expirationDate || existing?.expirationDate || "2027-12-31",
+                usageCount: Number(c.usageCount ?? existing?.usageCount ?? 0),
+                usageLimit: Number(c.usageLimit ?? existing?.usageLimit ?? 1000),
+                isActive: typeof c.isActive === "boolean" ? c.isActive : (existing?.isActive ?? true),
+              });
+            });
+            return Array.from(byId.values());
+          });
+        }
+      } catch (err) {
+        console.warn("Initial Firestore catalog read failed:", err);
+      } finally {
+        if (active) setIsSyncingFirestore(false);
+      }
+    };
+    syncCatalog();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
   // Helper for logging user activities
@@ -621,14 +763,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: false, message: "Email atau kata sandi tidak ditemukan." };
   };
 
+  const loginWithGoogle = async (targetRole?: Role): Promise<{ success: boolean; message: string }> => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const fbUser = cred.user;
+      const syncedProfile = await syncFirebaseUserProfile(fbUser);
+
+      if (targetRole === "admin" && syncedProfile.role !== "admin" && fbUser.email !== BOOTSTRAP_ADMIN_EMAIL) {
+        await signOut(auth);
+        return {
+          success: false,
+          message: "Akun Google ini belum memiliki otorisasi Admin pada Firestore.",
+        };
+      }
+
+      const activeRole: Role = targetRole === "admin" ? "admin" : syncedProfile.role;
+      const profileWithRole: UserProfile = { ...syncedProfile, role: activeRole };
+      setUser(profileWithRole);
+      setRole(activeRole);
+      setFirebaseUser(fbUser);
+      saveStorage("coffeeverse_user", profileWithRole);
+      saveStorage("coffeeverse_role", activeRole);
+      setCurrentView(activeRole === "admin" ? "admin-dashboard" : "user-dashboard");
+      return {
+        success: true,
+        message: `Selamat datang, ${profileWithRole.name}!`,
+      };
+    } catch (err: unknown) {
+      const msg = (err as { code?: string; message?: string })?.code === "auth/popup-closed-by-user"
+        ? "Login Google dibatalkan."
+        : "Gagal masuk menggunakan Google. Pastikan popup diizinkan.";
+      return { success: false, message: msg };
+    }
+  };
+
+  const seedFirestoreData = async (): Promise<{ success: boolean; count: number; message: string }> => {
+    try {
+      const count = await seedInitialCatalogToFirestore({
+        products,
+        faqs: cmsFaqs,
+        stores: cmsStores,
+        stories: cmsStories,
+        blogs: cmsBlogs,
+        coupons,
+      });
+      return {
+        success: true,
+        count,
+        message: `${count} dokumen katalog & CMS berhasil disinkronkan ke Firebase Firestore.`,
+      };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Gagal menyinkronkan data ke Firestore.";
+      return { success: false, count: 0, message };
+    }
+  };
+
   const logout = () => {
     if (user) {
       setAllUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isOnline: false } : u)));
       logUserActivity(user.id, "USER_LOGOUT", `Logout dari aplikasi`);
     }
+    signOut(auth).catch(() => {});
+    setFirebaseUser(null);
     setUser(null);
+    setRole("customer");
     setAppliedCoupon(null);
     saveStorage("coffeeverse_user", null);
+    saveStorage("coffeeverse_role", "customer");
     setCurrentView("home");
   };
 
@@ -1050,6 +1251,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Notifications
   const unreadNotificationCount = notifications.filter((n) => !n.isRead).length;
 
+  const clearNotification = useCallback(() => {
+    setToastNotification(null);
+  }, []);
+
   const addNotification = (notif: { id?: string; title?: string; message: string; type?: string; linkUrl?: string }) => {
     const newNotif: AppNotification = {
       id: notif.id || `notif-${Date.now()}`,
@@ -1061,6 +1266,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkUrl: notif.linkUrl,
     };
     setNotifications((prev) => [newNotif, ...prev]);
+    setToastNotification({
+      id: newNotif.id,
+      title: newNotif.title,
+      message: notif.message,
+      type: notif.type || "info",
+    });
+    window.setTimeout(() => {
+      setToastNotification((curr) => (curr?.id === newNotif.id ? null : curr));
+    }, 4500);
   };
 
   const markNotificationAsRead = (id: string) => {
@@ -1101,6 +1315,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: "promo",
       };
       setNotifications((prev) => [notif, ...prev]);
+      saveNewsletterToFirestore(trimmed, "footer").catch(() => {});
     }
 
     return true;
@@ -1273,7 +1488,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         allUsers,
         activityLogs,
         isAuthenticated: !!user,
+        authReady,
+        firebaseUser,
+        isSyncingFirestore,
         login,
+        loginWithGoogle,
+        seedFirestoreData,
         logout,
         register,
         updateProfile,
@@ -1317,6 +1537,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleCouponStatus,
         notifications,
         unreadNotificationCount,
+        notification: toastNotification,
+        clearNotification,
         addNotification,
         setNotification: addNotification,
         markNotificationAsRead,

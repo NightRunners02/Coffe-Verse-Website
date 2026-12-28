@@ -1,5 +1,6 @@
 import React from "react";
 import { AppProvider, useApp, ViewTab } from "./context/AppContext";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { HomeView } from "./views/HomeView";
@@ -16,13 +17,25 @@ import { BlogView } from "./views/BlogView";
 import { LocationsView } from "./views/LocationsView";
 import { UserLoginView } from "./views/UserLoginView";
 import { AdminLoginView } from "./views/AdminLoginView";
-import { ShoppingBag, Sparkles, X, CheckCircle2, Home, Coffee, Heart, User, LayoutDashboard } from "lucide-react";
+import {
+  ShoppingBag,
+  Sparkles,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Home,
+  Coffee,
+  Heart,
+  User,
+  LayoutDashboard,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 const MainContent: React.FC = () => {
   const { currentView, cart, notification, clearNotification, setCurrentView, wishlistIds, user, role } = useApp();
 
   const totalCartCount = cart.reduce((acc, ci) => acc + ci.quantity, 0);
+  const isAuthView = currentView === "user-login" || currentView === "admin-login";
 
   const renderView = () => {
     switch (currentView) {
@@ -60,29 +73,37 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-300 pb-16 md:pb-0">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200 pb-16 md:pb-0">
       {/* Toast Notification Popup */}
       <AnimatePresence>
         {notification && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.18 }}
             className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 max-w-sm w-[calc(100vw-2rem)]"
           >
             <div
-              className={`px-4 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 text-xs font-bold ${
-                notification.type === "success"
-                  ? "bg-zinc-900 text-white border-amber-500/50"
-                  : notification.type === "error"
-                  ? "bg-rose-950 text-rose-200 border-rose-500/50"
-                  : "bg-zinc-900 text-zinc-200 border-zinc-700"
+              className={`px-4 py-3 rounded-xl shadow-lg border flex items-center gap-3 text-xs font-medium ${
+                notification.type === "error"
+                  ? "bg-rose-950 text-rose-100 border-rose-700/60"
+                  : notification.type === "success"
+                  ? "bg-stone-900 text-stone-50 border-amber-600/40"
+                  : "bg-stone-900 text-stone-100 border-stone-700"
               }`}
             >
-              <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="flex-1">{notification.message}</span>
-              <button onClick={clearNotification} className="text-zinc-400 hover:text-white">
+              {notification.type === "error" ? (
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+              )}
+              <span className="flex-1 leading-snug">{notification.message}</span>
+              <button
+                onClick={clearNotification}
+                aria-label="Tutup notifikasi"
+                className="text-stone-400 hover:text-white transition-colors"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -98,57 +119,57 @@ const MainContent: React.FC = () => {
         <AnimatePresence mode="wait">
           <motion.div
             key={currentView}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
           >
             {renderView()}
           </motion.div>
         </AnimatePresence>
       </main>
 
-      {/* Desktop Floating Action Buttons (Hidden on small screens) */}
-      <div className="hidden md:flex fixed bottom-6 left-6 z-40 flex-col gap-3">
-        {/* AI Barista FAB */}
-        <motion.button
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setCurrentView("ai-barista")}
-          className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black p-3.5 rounded-full shadow-2xl flex items-center justify-center border border-amber-300/40 group"
-          title="Tanya AI Barista"
-        >
-          <Sparkles className="w-5 h-5 group-hover:rotate-12 transition-transform" />
-        </motion.button>
+      {/* Desktop Floating Action Buttons */}
+      {!isAuthView && (
+        <div className="hidden md:flex fixed bottom-6 left-6 z-40 flex-col gap-2.5">
+          {currentView !== "ai-barista" && (
+            <button
+              onClick={() => setCurrentView("ai-barista")}
+              className="bg-stone-900 dark:bg-amber-500 hover:bg-stone-800 dark:hover:bg-amber-400 text-amber-400 dark:text-stone-950 p-3 rounded-full shadow-lg flex items-center justify-center border border-stone-700/60 dark:border-amber-400/50 transition-transform duration-150 hover:scale-105"
+              title="Tanya AI Barista"
+              aria-label="Tanya AI Barista"
+            >
+              <Sparkles className="w-5 h-5" />
+            </button>
+          )}
 
-        {/* Floating Cart FAB */}
-        {totalCartCount > 0 && currentView !== "cart" && currentView !== "checkout" && (
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setCurrentView("cart")}
-            className="bg-zinc-950 dark:bg-amber-500 text-amber-400 dark:text-zinc-950 font-black p-3.5 rounded-full shadow-2xl flex items-center justify-center border border-amber-500/40 relative"
-            title="Lihat Keranjang"
-          >
-            <ShoppingBag className="w-5 h-5" />
-            <span className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-zinc-950">
-              {totalCartCount}
-            </span>
-          </motion.button>
-        )}
-      </div>
+          {totalCartCount > 0 && currentView !== "cart" && currentView !== "checkout" && (
+            <button
+              onClick={() => setCurrentView("cart")}
+              className="bg-amber-600 hover:bg-amber-500 text-white p-3 rounded-full shadow-lg flex items-center justify-center relative transition-transform duration-150 hover:scale-105"
+              title="Lihat Keranjang"
+              aria-label="Lihat Keranjang"
+            >
+              <ShoppingBag className="w-5 h-5" />
+              <span className="absolute -top-1 -right-1 bg-stone-950 text-white text-[10px] font-semibold font-mono tabular-nums w-5 h-5 rounded-full flex items-center justify-center">
+                {totalCartCount}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
 
-      {/* Dedicated Mobile Navigation Dock Bar (Screens < md) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-950/95 border-t border-zinc-200 dark:border-zinc-800 backdrop-blur-md px-2 py-1.5 flex justify-around items-center shadow-2xl">
+      {/* Mobile Navigation Bar (< md) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF9F6]/95 dark:bg-stone-950/95 border-t border-stone-200 dark:border-stone-800 backdrop-blur-md px-1 py-1.5 flex justify-around items-center">
         {[
           { id: "home", label: "Beranda", icon: Home },
           { id: "menu", label: "Menu", icon: Coffee },
-          { id: "ai-barista", label: "AI Barista", icon: Sparkles, highlight: true },
-          { id: "wishlist", label: "Wishlist", icon: Heart, badge: wishlistIds.length },
-          { id: "cart", label: "Keranjang", icon: ShoppingBag, badge: totalCartCount },
+          { id: "ai-barista", label: "Barista", icon: Sparkles },
+          { id: "wishlist", label: "Favorit", icon: Heart, badge: wishlistIds.length },
+          { id: "cart", label: "Tas", icon: ShoppingBag, badge: totalCartCount },
           {
             id: role === "admin" ? "admin-dashboard" : user ? "user-dashboard" : "user-login",
-            label: role === "admin" ? "Admin" : user ? "Saya" : "Masuk",
+            label: role === "admin" ? "Admin" : user ? "Akun" : "Masuk",
             icon: role === "admin" ? LayoutDashboard : User,
           },
         ].map((item) => {
@@ -158,47 +179,38 @@ const MainContent: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setCurrentView(item.id as ViewTab)}
-              className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[10px] font-bold transition-all relative ${
-                item.highlight
-                  ? isActive
-                    ? "text-amber-500 font-extrabold"
-                    : "text-amber-600 dark:text-amber-400"
-                  : isActive
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+              className={`flex flex-col items-center justify-center py-1 px-2 text-[10px] font-medium whitespace-nowrap transition-colors relative ${
+                isActive
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200"
               }`}
             >
               <div className="relative">
-                <Icon className={`w-5 h-5 ${item.highlight ? "animate-pulse" : ""}`} />
+                <Icon className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.2 : 1.75} />
                 {Boolean(item.badge && item.badge > 0) && (
-                  <span className="absolute -top-1.5 -right-2 bg-amber-500 text-zinc-950 text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                  <span className="absolute -top-1 -right-2 bg-amber-600 text-white text-[9px] font-mono tabular-nums font-semibold min-w-[15px] h-[15px] px-0.5 rounded-full flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
               </div>
               <span className="mt-0.5">{item.label}</span>
-              {isActive && (
-                <motion.div
-                  layoutId="activeTabIndicator"
-                  className="w-1 h-1 bg-amber-500 rounded-full mt-0.5"
-                />
-              )}
             </button>
           );
         })}
       </nav>
 
       {/* Main Footer */}
-      <Footer />
+      {!isAuthView && <Footer />}
     </div>
   );
 };
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainContent />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <MainContent />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
-

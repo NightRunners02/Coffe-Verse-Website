@@ -230,6 +230,13 @@ export interface BlogPost {
   likes: number;
   views: number;
   tags: string[];
+  status?: "Draft" | "Published" | "Hidden";
+  isPinned?: boolean;
+  isFeaturedGuide?: boolean;
+  galleryImages?: string[];
+  videoUrl?: string;
+  seoMetaTitle?: string;
+  seoMetaDescription?: string;
 }
 
 export interface StoreLocation {
@@ -311,6 +318,7 @@ export interface CmsStore {
   metaDescription?: string;
   keywords?: string;
   ogImage?: string;
+  distanceKm?: number;
 }
 
 export interface OurStoryEvent {

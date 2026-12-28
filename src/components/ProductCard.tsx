@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Star, Heart, ShoppingBag, Eye, Sparkles, Flame, Percent } from "lucide-react";
+import { Star, Heart, ShoppingBag } from "lucide-react";
 import { Product } from "../types";
 import { useApp } from "../context/AppContext";
+import signatureLatteImg from "../assets/images/signature_latte_cup_1798456579404.jpg";
 
 interface ProductCardProps {
   product: Product;
@@ -11,11 +12,11 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
-  onQuickView,
   onAddToCartCustom,
 }) => {
-  const { formatPrice, isInWishlist, toggleWishlist, addToCart, setSelectedProductId, setCurrentView } = useApp();
-  const [isHovered, setIsHovered] = useState(false);
+  const { formatPrice, isInWishlist, toggleWishlist, addToCart, setSelectedProductId, setCurrentView } =
+    useApp();
+  const [imgFailed, setImgFailed] = useState(false);
 
   const isLiked = isInWishlist(product.id);
   const discountPercent = product.discountPrice
@@ -29,7 +30,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (product.grindSizeOptionAvailable || product.categorySlug === "latte" || product.categorySlug === "cappuccino") {
+    if (
+      product.grindSizeOptionAvailable ||
+      product.categorySlug === "latte" ||
+      product.categorySlug === "cappuccino"
+    ) {
       if (onAddToCartCustom) {
         onAddToCartCustom(product);
       } else {
@@ -40,133 +45,92 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
   };
 
+  const imageSrc = imgFailed || !product.thumbnail ? signatureLatteImg : product.thumbnail;
+
   return (
-    <div
+    <article
       onClick={handleCardClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="group bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300 flex flex-col h-full justify-between cursor-pointer relative select-none"
+      className="group bg-white dark:bg-stone-900 rounded-xl border border-stone-200/80 dark:border-stone-800/80 overflow-hidden hover:border-stone-300 dark:hover:border-stone-700 hover:shadow-md transition-all duration-200 flex flex-col h-full cursor-pointer"
     >
-      {/* Top Badges & Wishlist */}
-      <div className="relative aspect-square w-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden shrink-0">
+      {/* Image Container */}
+      <div className="relative aspect-[4/3] w-full bg-stone-100 dark:bg-stone-800 overflow-hidden shrink-0">
         <img
-          src={product.thumbnail}
+          src={imageSrc}
           alt={product.name}
-          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
           loading="lazy"
         />
 
-        {/* Badges Container */}
-        <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-col gap-1 items-start z-10 max-w-[70%]">
-          {product.isFlashSale && (
-            <span className="bg-rose-600 text-white text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2.5 rounded-full flex items-center gap-0.5 sm:gap-1 shadow-md animate-pulse whitespace-nowrap">
-              <Flame className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-white shrink-0" />
-              <span>Flash Sale -{discountPercent}%</span>
-            </span>
-          )}
-          {!product.isFlashSale && discountPercent > 0 && (
-            <span className="bg-amber-600 text-white text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2 rounded-full shadow-sm flex items-center gap-0.5 whitespace-nowrap">
-              <Percent className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
-              <span>Diskon {discountPercent}%</span>
-            </span>
-          )}
-          {product.isBestSeller && !product.isFlashSale && (
-            <span className="bg-amber-500 text-zinc-950 text-[9px] sm:text-[11px] font-black px-1.5 py-0.5 sm:px-2.5 rounded-full shadow-sm whitespace-nowrap">
-              Best Seller
-            </span>
-          )}
-          {product.origin && (
-            <span className="bg-zinc-950/80 backdrop-blur-md text-amber-300 text-[8px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-amber-500/30 truncate max-w-full">
-              📍 {product.origin.split(",")[0]}
-            </span>
-          )}
-        </div>
+        {/* Subtle Corner Label */}
+        {(product.isFlashSale || discountPercent > 0 || product.isBestSeller) && (
+          <span
+            className={`absolute top-2.5 left-2.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+              product.isFlashSale || discountPercent > 0
+                ? "bg-stone-950/85 text-amber-300"
+                : "bg-white/90 text-stone-900"
+            }`}
+          >
+            {product.isFlashSale || discountPercent > 0
+              ? `-${discountPercent}%`
+              : "Signature"}
+          </span>
+        )}
 
-        {/* Wishlist Heart Button */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             toggleWishlist(product.id);
           }}
-          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-9 sm:h-9 rounded-full backdrop-blur-md flex items-center justify-center transition-all z-10 active:scale-90 ${
+          aria-label={isLiked ? "Hapus dari favorit" : "Simpan ke favorit"}
+          className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full backdrop-blur-sm flex items-center justify-center transition-colors ${
             isLiked
-              ? "bg-rose-500 text-white shadow-md scale-105"
-              : "bg-white/85 dark:bg-zinc-900/85 text-zinc-600 dark:text-zinc-300 hover:text-rose-500 hover:bg-white"
+              ? "bg-rose-600 text-white"
+              : "bg-white/85 dark:bg-stone-900/80 text-stone-700 dark:text-stone-300 hover:text-rose-600"
           }`}
-          title="Simpan ke Wishlist"
         >
-          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isLiked ? "fill-white text-white" : ""}`} />
+          <Heart className={`w-3.5 h-3.5 ${isLiked ? "fill-white" : ""}`} />
         </button>
-
-        {/* Quick View Hover overlay (Desktop) */}
-        <div
-          className={`absolute inset-0 bg-zinc-950/40 backdrop-blur-[2px] hidden sm:flex items-center justify-center transition-opacity duration-300 ${
-            isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onQuickView) onQuickView(product);
-              else handleCardClick();
-            }}
-            className="px-3.5 py-2 bg-white text-zinc-900 font-bold text-xs rounded-xl shadow-lg flex items-center gap-1.5 hover:bg-amber-400 transition-colors"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            Detail Kopi
-          </button>
-        </div>
       </div>
 
-      {/* Product Content Body */}
-      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2 sm:space-y-3">
-        <div className="space-y-1 sm:space-y-1.5">
-          {/* Brand & Rating */}
-          <div className="flex items-center justify-between text-[10px] sm:text-xs text-zinc-500">
-            <span className="font-semibold text-amber-700 dark:text-amber-400 truncate max-w-[80px] sm:max-w-[120px]">
-              {product.brand}
+      {/* Card Body */}
+      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+            <span className="truncate font-medium">
+              {product.origin ? product.origin.split(",")[0] : product.brand}
             </span>
-            <div className="flex items-center gap-0.5 sm:gap-1 bg-amber-50 dark:bg-amber-950/50 px-1 sm:px-1.5 py-0.5 rounded text-amber-800 dark:text-amber-300 font-bold text-[9px] sm:text-[11px] shrink-0">
-              <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
-              <span>{product.rating.toFixed(1)}</span>
-              <span className="text-zinc-400 font-normal">({product.reviewCount})</span>
-            </div>
+            <span className="flex items-center gap-1 font-mono tabular-nums shrink-0 text-stone-700 dark:text-stone-300">
+              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+              {product.rating.toFixed(1)}
+            </span>
           </div>
 
-          {/* Title - Fixed 2 lines height for uniform layout */}
-          <h3 className="font-bold text-zinc-900 dark:text-white text-xs sm:text-sm line-clamp-2 leading-tight min-h-[2rem] sm:min-h-[2.5rem] group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+          <h3 className="font-semibold text-stone-900 dark:text-stone-100 text-sm line-clamp-2 leading-snug group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
             {product.name}
           </h3>
 
-          {/* Taste Notes Pills */}
           {product.tasteNotes && product.tasteNotes.length > 0 && (
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {product.tasteNotes.slice(0, 2).map((note) => (
-                <span
-                  key={note}
-                  className="text-[8px] sm:text-[10px] bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded-full font-medium truncate max-w-[80px]"
-                >
-                  {note}
-                </span>
-              ))}
-            </div>
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-1">
+              {product.tasteNotes.slice(0, 3).join(" · ")}
+            </p>
           )}
         </div>
 
-        {/* Price & Action Button */}
-        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-end justify-between gap-1.5 sm:gap-2 mt-auto">
-          <div className="min-w-0 flex-1">
+        <div className="pt-2.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 mt-auto">
+          <div className="min-w-0 font-mono tabular-nums">
             {product.discountPrice ? (
-              <div className="flex flex-col">
-                <span className="text-[9px] sm:text-xs text-zinc-400 line-through truncate">
+              <div className="flex flex-col leading-tight">
+                <span className="text-[10px] text-stone-400 line-through">
                   {formatPrice(product.price)}
                 </span>
-                <span className="text-xs sm:text-base font-black text-rose-600 dark:text-rose-400 truncate block">
+                <span className="text-sm font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {formatPrice(product.discountPrice)}
                 </span>
               </div>
             ) : (
-              <span className="text-xs sm:text-base font-black text-zinc-900 dark:text-white truncate block">
+              <span className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate block">
                 {formatPrice(product.price)}
               </span>
             )}
@@ -174,14 +138,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           <button
             onClick={handleQuickAdd}
-            className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-[10px] sm:text-xs flex items-center justify-center gap-1 shadow-sm active:scale-90 transition-all shrink-0"
-            title="Tambah ke keranjang"
+            className="px-3 py-1.5 rounded-lg bg-stone-900 dark:bg-amber-500 hover:bg-stone-800 dark:hover:bg-amber-400 text-white dark:text-stone-950 font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
-            <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <ShoppingBag className="w-3.5 h-3.5" />
             <span>Pesan</span>
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

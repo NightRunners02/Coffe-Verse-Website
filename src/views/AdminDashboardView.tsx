@@ -49,6 +49,7 @@ import {
   Newspaper,
   Coffee,
   Pin,
+  Database,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import {
@@ -112,6 +113,7 @@ export const AdminDashboardView: React.FC = () => {
     deleteCoupon,
     toggleCouponStatus,
     addNotification,
+    seedFirestoreData,
     formatPrice,
     user,
     updateProfile,
@@ -731,6 +733,22 @@ export const AdminDashboardView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 self-start md:self-auto">
+          <button
+            onClick={async () => {
+              const res = await seedFirestoreData();
+              addNotification({
+                id: Date.now().toString(),
+                message: res.message,
+                type: res.success ? "success" : "error",
+              });
+            }}
+            className="bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold px-4 py-3 rounded-2xl text-xs flex items-center gap-2 border border-stone-700 transition-colors whitespace-nowrap"
+            title="Sinkronkan katalog awal & CMS ke Firebase Firestore"
+          >
+            <Database className="w-4 h-4 text-amber-400" />
+            <span className="hidden sm:inline">Sync Firebase</span>
+          </button>
+
           <button
             onClick={handleRefreshData}
             disabled={isLoading}

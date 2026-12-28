@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Coffee beverage, roasted beans, drip bag, or brewing equipment item sold in CoffeeVerse.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 160, "pattern": "^[a-z0-9-]+$" },
+        "brand": { "type": "string", "maxLength": 100 },
+        "categorySlug": { "type": "string", "maxLength": 80 },
+        "price": { "type": "number" },
+        "discountPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "thumbnail": { "type": "string", "maxLength": 600 },
+        "origin": { "type": "string", "maxLength": 160 },
+        "roastLevel": { "type": "string", "maxLength": 60 },
+        "isBestSeller": { "type": "boolean" },
+        "isFlashSale": { "type": "boolean" },
+        "tasteNotes": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "categorySlug", "price", "stock", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer or admin account profile containing PII (email, phone, addresses).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "avatar": { "type": "string", "maxLength": 600 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "tier": { "type": "string", "maxLength": 40 },
+        "rewardPoints": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Suspended", "Banned"] },
+        "bio": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer coffee order scoped to owner UID and visible to admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Brewing", "On Delivery", "Completed", "Cancelled"] },
+        "totalAmount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "deliveryAddress": { "type": "string", "maxLength": 500 },
+        "itemCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderNumber", "status", "totalAmount", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Product review submitted by a verified user.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "userName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "userName", "rating", "comment", "createdAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount voucher managed by admins.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "value": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountType", "value", "isActive", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Email newsletter subscription entry (PII readable only by admin).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 80 },
+        "subscribedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "subscribedAt"]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "CMS FAQ entry displayed publicly when Published.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "maxLength": 80 },
+        "question": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "answer": { "type": "string", "minLength": 3, "maxLength": 3000 },
+        "order": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Published", "Hidden"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "question", "answer", "order", "status", "updatedAt"]
+    },
+    "StoreLocation": {
+      "title": "StoreLocation",
+      "description": "Physical CoffeeVerse cafe or roastery outlet.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "photo": { "type": "string", "maxLength": 600 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 100 },
+        "province": { "type": "string", "maxLength": 100 },
+        "hours": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "whatsapp": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "isDriveThru": { "type": "boolean" },
+        "hasSeating": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Draft", "Published", "Hidden"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "city", "hours", "status", "updatedAt"]
+    },
+    "StoryEvent": {
+      "title": "StoryEvent",
+      "description": "Historical milestone in the Our Story brand timeline.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "title": { "type": "string", "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "photo": { "type": "string", "maxLength": 600 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["Draft", "Published", "Hidden"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["year", "title", "subtitle", "content", "status", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Editorial blog article or manual brewing guide.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "author": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "content": { "type": "string", "maxLength": 15000 },
+        "coverImage": { "type": "string", "maxLength": 600 },
+        "readTimeMinutes": { "type": "number" },
+        "tags": { "type": "array" },
+        "isPinned": { "type": "boolean" },
+        "isFeaturedGuide": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Draft", "Published"] },
+        "publishedAt": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "category", "author", "content", "status", "updatedAt"]
+    },
+    "CmsAuditLog": {
+      "title": "CmsAuditLog",
+      "description": "Admin-only audit trail entry for CMS mutations.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "details", "createdAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "Individual message inside a user's private AI Barista conversation history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "maxLength": 10000 },
+        "recommendedIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Privileged admin membership marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable product catalog writable only by admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles containing PII."
+    },
+    "/users/{userId}/ai_chats/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Private AI Barista conversation history per authenticated user."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin ACL registry readable by self/admin and writable only by admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders isolated by owner userId or accessible by admins."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Product reviews readable publicly, writable by owner or admin."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Active promotional coupons readable publicly and managed by admins."
+    },
+    "/newsletterSubscribers/{subId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Newsletter subscription emails (public create, admin-only read/delete)."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FaqItem" },
+      "description": "CMS FAQ items readable when Published, fully managed by admins."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/StoreLocation" },
+      "description": "CMS store & roastery locations readable when Published, fully managed by admins."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/StoryEvent" },
+      "description": "CMS Our Story milestones readable when Published, fully managed by admins."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "CMS blog articles and brewing guides readable when Published, fully managed by admins."
+    },
+    "/cmsAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CmsAuditLog" },
+      "description": "Admin-only immutable audit trail for CMS operations."
+    }
+  }
+}
