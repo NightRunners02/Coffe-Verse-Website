@@ -5,7 +5,7 @@ import dotenv from "dotenv";
 import {
   processAiBaristaRequest,
   type AiBaristaRequestBody,
-} from "./api/_lib/aiBaristaCore";
+} from "./api/ai-barista";
 
 dotenv.config();
 

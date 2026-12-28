@@ -206,7 +206,13 @@ export const AiBaristaView: React.FC = () => {
         try {
           data = JSON.parse(rawBody);
         } catch {
-          if (!response.ok || rawBody.trim().startsWith("The page") || rawBody.trim().startsWith("<")) {
+          const trimmed = rawBody.trim();
+          if (trimmed.includes("FUNCTION_INVOCATION_FAILED")) {
+            throw new Error(
+              "Serverless function /api/ai-barista gagal dijalankan di Vercel. Silakan redeploy versi terbaru kode dan pastikan GEMINI_API_KEY sudah diatur di Vercel Environment Variables."
+            );
+          }
+          if (!response.ok || trimmed.startsWith("The page") || trimmed.startsWith("<")) {
             throw new Error(
               "Endpoint /api/ai-barista belum merespons JSON dari server. Pastikan folder api/ sudah ter-deploy di Vercel dan GEMINI_API_KEY sudah ditambahkan di Vercel Environment Variables."
             );
