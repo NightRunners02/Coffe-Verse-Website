@@ -10,14 +10,14 @@ import {
   AlertCircle,
   Sparkles,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { ProductCard } from "../components/ProductCard";
+import { useApp } from "../../context/AppContext";
+import { ProductCard } from "../../components/ProductCard";
 import {
   clearAiChatHistory,
   saveAiChatMessage,
   subscribeAiChatHistory,
-} from "../services/firestoreService";
-import pouroverV60Img from "../assets/images/pourover_v60_craft_1798456579615.jpg";
+} from "../../services/firestoreService";
+import pouroverV60Img from "../../assets/images/pourover_v60_craft_1798456579615.jpg";
 
 interface BrewRecipe {
   method: string;

@@ -3,21 +3,18 @@ import { AppProvider, useApp, ViewTab } from "./context/AppContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
-import { HomeView } from "./views/HomeView";
-import { MenuView } from "./views/MenuView";
-import { ProductDetailView } from "./views/ProductDetailView";
-import { CartView } from "./views/CartView";
-import { CheckoutView } from "./views/CheckoutView";
-import { OrderTrackingView } from "./views/OrderTrackingView";
-import { AiBaristaView } from "./views/AiBaristaView";
-import { UserDashboardView } from "./views/UserDashboardView";
-import { AdminDashboardView } from "./views/AdminDashboardView";
-import { WishlistView } from "./views/WishlistView";
-import { BlogView } from "./views/BlogView";
-import { LocationsView } from "./views/LocationsView";
-import { RatingBoardView } from "./features/ratings/RatingBoardView";
-import { UserLoginView } from "./views/UserLoginView";
-import { AdminLoginView } from "./views/AdminLoginView";
+import { HomeView } from "./features/home";
+import { MenuView, ProductDetailView } from "./features/menu";
+import { CartView, CheckoutView } from "./features/cart";
+import { OrderTrackingView } from "./features/orders";
+import { AiBaristaView } from "./features/ai-barista";
+import { UserDashboardView } from "./features/user-dashboard";
+import { AdminDashboardView } from "./features/admin-dashboard";
+import { WishlistView } from "./features/wishlist";
+import { BlogView } from "./features/blog";
+import { LocationsView } from "./features/locations";
+import { RatingBoardView } from "./features/ratings";
+import { UserLoginView, AdminLoginView } from "./features/auth";
 import {
   ShoppingBag,
   Sparkles,

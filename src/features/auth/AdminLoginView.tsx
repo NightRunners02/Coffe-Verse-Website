@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ShieldCheck, Lock, Mail, ArrowRight, ArrowLeft, Coffee } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import flagshipCafeImg from "../assets/images/flagship_cafe_space_1798456583488.jpg";
+import { useApp } from "../../context/AppContext";
+import flagshipCafeImg from "../../assets/images/flagship_cafe_space_1798456583488.jpg";
 
 export const AdminLoginView: React.FC = () => {
   const { login, loginWithGoogle, setCurrentView, setNotification } = useApp();

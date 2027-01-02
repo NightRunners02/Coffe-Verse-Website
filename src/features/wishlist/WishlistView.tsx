@@ -1,8 +1,8 @@
 import React from "react";
 import { Heart, ShoppingBag, Trash2, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { useApp } from "../context/AppContext";
-import { ProductCard } from "../components/ProductCard";
+import { useApp } from "../../context/AppContext";
+import { ProductCard } from "../../components/ProductCard";
 
 export const WishlistView: React.FC = () => {
   const { wishlistIds = [], products, setCurrentView, addToCart, toggleWishlist } = useApp();

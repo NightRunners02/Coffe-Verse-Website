@@ -12,8 +12,8 @@ import {
   Coffee,
   Printer,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { InvoiceModal } from "../components/InvoiceModal";
+import { useApp } from "../../context/AppContext";
+import { InvoiceModal } from "../../components/InvoiceModal";
 
 export const OrderTrackingView: React.FC = () => {
   const { orders, selectedOrderId, setCurrentView, formatPrice } = useApp();

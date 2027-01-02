@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { BookOpen, Clock, User, Heart, Share2, Search, ArrowRight, ArrowLeft, Link as LinkIcon, Calendar, Tag, Play } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 
 export const BlogView: React.FC = () => {
   const { 

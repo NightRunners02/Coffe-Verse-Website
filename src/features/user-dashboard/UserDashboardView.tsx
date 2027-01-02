@@ -22,10 +22,10 @@ import {
   Gift,
   Sparkles,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { DashboardTableSkeleton, ProductGridSkeleton } from "../components/SkeletonLoaders";
-import { InvoiceModal } from "../components/InvoiceModal";
-import { Order, UserProfile } from "../types";
+import { useApp } from "../../context/AppContext";
+import { DashboardTableSkeleton, ProductGridSkeleton } from "../../components/SkeletonLoaders";
+import { InvoiceModal } from "../../components/InvoiceModal";
+import { Order, UserProfile } from "../../types";
 import { AnimatePresence, motion } from "motion/react";
 
 export const UserDashboardView: React.FC = () => {

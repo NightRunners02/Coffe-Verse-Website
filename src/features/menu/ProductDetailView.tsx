@@ -8,10 +8,10 @@ import {
   Flame,
   X,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { ProductCard } from "../components/ProductCard";
-import { RatingSection } from "../features/ratings/RatingSection";
-import { ProductCustomization } from "../types";
+import { useApp } from "../../context/AppContext";
+import { ProductCard } from "../../components/ProductCard";
+import { RatingSection } from "../ratings/RatingSection";
+import { ProductCustomization } from "../../types";
 
 export const ProductDetailView: React.FC = () => {
   const {

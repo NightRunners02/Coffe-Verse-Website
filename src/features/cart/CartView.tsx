@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Trash2, ShoppingBag, ArrowRight, Ticket, ShieldCheck, CheckCircle2 } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 
 export const CartView: React.FC = () => {
   const {

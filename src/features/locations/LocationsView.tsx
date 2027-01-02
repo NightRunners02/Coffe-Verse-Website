@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { MapPin, Phone, Clock, Navigation, CheckCircle, Search } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 
 export const LocationsView: React.FC = () => {
   const { cmsStores } = useApp();

@@ -10,8 +10,8 @@ import {
   ArrowLeft,
   ShieldCheck,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import loginEditorialImg from "../assets/images/login_coffee_editorial_1798456580487.jpg";
+import { useApp } from "../../context/AppContext";
+import loginEditorialImg from "../../assets/images/login_coffee_editorial_1798456580487.jpg";
 
 export const UserLoginView: React.FC = () => {
   const { login, loginWithGoogle, register, setCurrentView, setNotification } = useApp();

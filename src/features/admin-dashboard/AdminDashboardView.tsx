@@ -53,23 +53,23 @@ import {
   Printer,
   Star,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 import {
   DashboardWidgetSkeleton,
   DashboardTableSkeleton,
   DashboardChartSkeleton,
-} from "../components/SkeletonLoaders";
-import { InvoiceModal } from "../components/InvoiceModal";
-import { AdminRatingsPanel } from "../features/ratings/AdminRatingsPanel";
-import { MOCK_SYSTEM_LOGS } from "../data/mockData";
-import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost, Order, OrderStatus, CategorySlug } from "../types";
+} from "../../components/SkeletonLoaders";
+import { InvoiceModal } from "../../components/InvoiceModal";
+import { AdminRatingsPanel } from "../ratings/AdminRatingsPanel";
+import { MOCK_SYSTEM_LOGS } from "../../data/mockData";
+import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost, Order, OrderStatus, CategorySlug } from "../../types";
 import {
   formatRelativeActivityTime,
   formatSafeDateTime,
   formatSafeTimeOnly,
   isPresenceLive,
   parseFlexibleTimestamp,
-} from "../utils/timeFormat";
+} from "../../utils/timeFormat";
 
 const parseMarkdownToHtml = (markdown: string): string => {
   if (!markdown) return "";

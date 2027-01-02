@@ -13,8 +13,8 @@ import {
   Smartphone,
   Award,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { Address, Order } from "../types";
+import { useApp } from "../../context/AppContext";
+import { Address, Order } from "../../types";
 
 export const CheckoutView: React.FC = () => {
   const { user, cart, appliedCoupon, placeOrder, setCurrentView, formatPrice, addAddress } = useApp();

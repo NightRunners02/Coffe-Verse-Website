@@ -10,12 +10,12 @@ import {
   Star,
   ShieldCheck,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
-import { ProductCard } from "../components/ProductCard";
-import heroRoasteryImg from "../assets/images/hero_roastery_bar_1798456579473.jpg";
-import pouroverImg from "../assets/images/pourover_v60_craft_1798456579615.jpg";
-import roastBeansImg from "../assets/images/roast_beans_reserve_1798456582212.jpg";
-import flagshipCafeImg from "../assets/images/flagship_cafe_space_1798456583488.jpg";
+import { useApp } from "../../context/AppContext";
+import { ProductCard } from "../../components/ProductCard";
+import heroRoasteryImg from "../../assets/images/hero_roastery_bar_1798456579473.jpg";
+import pouroverImg from "../../assets/images/pourover_v60_craft_1798456579615.jpg";
+import roastBeansImg from "../../assets/images/roast_beans_reserve_1798456582212.jpg";
+import flagshipCafeImg from "../../assets/images/flagship_cafe_space_1798456583488.jpg";
 
 export const HomeView: React.FC = () => {
   const {
