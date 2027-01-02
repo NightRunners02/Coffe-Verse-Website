@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { Search, Filter, SlidersHorizontal, Star, ShoppingBag, X, Sparkles, Check, RefreshCw } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { ProductCard } from "../../components/ProductCard";
-import { ProductGridSkeleton } from "../../components/SkeletonLoaders";
+import { ProductCard } from "../../components/shared/ProductCard";
+import { ProductGridSkeleton } from "../../components/common/SkeletonLoaders";
 import { Product, ProductCustomization } from "../../types";
 
 export const MenuView: React.FC = () => {

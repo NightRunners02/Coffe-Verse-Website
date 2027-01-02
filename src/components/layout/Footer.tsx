@@ -1,9 +1,10 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 
 export const Footer: React.FC = () => {
-  const { setCurrentView, subscribeNewsletter } = useApp();
+  const { subscribeNewsletter } = useApp();
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [subSuccess, setSubSuccess] = useState(false);
 
@@ -23,12 +24,12 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-stone-800/80">
           <div className="lg:col-span-2 space-y-4">
-            <button
-              onClick={() => setCurrentView("home")}
-              className="font-display text-2xl font-semibold text-white tracking-tight"
+            <Link
+              to="/"
+              className="font-display text-2xl font-semibold text-white tracking-tight inline-block"
             >
               Coffee<span className="text-amber-400">Verse</span>
-            </button>
+            </Link>
             <p className="text-stone-400 text-sm leading-relaxed max-w-sm">
               Roastery kopi spesialti Indonesia yang menghadirkan kurasi single origin segar dari
               petani Nusantara, disangrai presisi untuk setiap cangkir harian Anda.
@@ -41,44 +42,29 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-sm text-stone-300">
               <li>
-                <button
-                  onClick={() => setCurrentView("menu")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/menu" className="hover:text-amber-400 transition-colors">
                   Menu & Biji Kopi
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("ai-barista")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/ai-barista" className="hover:text-amber-400 transition-colors">
                   AI Barista
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("locations")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/locations" className="hover:text-amber-400 transition-colors">
                   Lokasi Outlet
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("ratings")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/ratings" className="hover:text-amber-400 transition-colors">
                   Rating & Ulasan
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("blog")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/blog" className="hover:text-amber-400 transition-colors">
                   Blog & Panduan Seduh
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -89,36 +75,27 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-sm text-stone-300">
               <li>
-                <button
-                  onClick={() => setCurrentView("user-dashboard")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/customer/orders" className="hover:text-amber-400 transition-colors">
                   Dashboard Pelanggan
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("order-tracking")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/order-tracking" className="hover:text-amber-400 transition-colors">
                   Lacak Pesanan
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("user-login")}
-                  className="hover:text-amber-400 transition-colors"
-                >
+                <Link to="/login" className="hover:text-amber-400 transition-colors">
                   Masuk / Daftar
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  onClick={() => setCurrentView("admin-login")}
+                <Link
+                  to="/admin-login"
                   className="text-amber-400 hover:text-amber-300 font-medium transition-colors"
                 >
                   Portal Admin
-                </button>
+                </Link>
               </li>
             </ul>
           </div>

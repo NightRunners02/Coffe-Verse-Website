@@ -1,6 +1,6 @@
 import React from "react";
 import { Printer, X, MapPin, Phone, CheckCircle2, Award } from "lucide-react";
-import { Order } from "../types";
+import { Order } from "../../types";
 
 interface InvoiceModalProps {
   order: Order;

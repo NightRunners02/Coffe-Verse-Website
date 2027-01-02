@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from "firebase/auth";
 import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL } from "../lib/firebase";
 import {
@@ -22,6 +22,7 @@ import {
   saveBlogToFirestore,
   saveCouponToFirestore,
   deleteFirestoreDoc,
+  deleteUserCascadeFromFirestore,
   updateUserPresenceInFirestore,
   upsertSitePresenceInFirestore,
   subscribeSitePresence,
@@ -33,6 +34,7 @@ import {
   incrementReviewHelpfulInFirestore,
   deleteReviewInFirestore,
 } from "../features/ratings/ratingService";
+import { resolveViewFromPath } from "../routes/routeConfig";
 import {
   UserProfile,
   UserStatus,
@@ -93,7 +95,7 @@ export type ViewTab =
 interface AppContextType {
   // Navigation & Theme
   currentView: ViewTab;
-  setCurrentView: (view: ViewTab) => void;
+  setCurrentView: (view: ViewTab, fromRouter?: boolean) => void;
   selectedProductId: string | null;
   setSelectedProductId: (id: string | null) => void;
   selectedOrderId: string | null;
@@ -135,7 +137,7 @@ interface AppContextType {
   // Admin User Management
   updateUserByAdmin: (userId: string, updated: Partial<UserProfile>) => void;
   setUserStatusByAdmin: (userId: string, status: UserStatus) => void;
-  deleteUserByAdmin: (userId: string) => void;
+  deleteUserByAdmin: (userId: string) => Promise<{ success: boolean; message: string }>;
   resetUserPasswordByAdmin: (userId: string) => string;
   setUserPointsByAdmin: (userId: string, points: number) => void;
   getUserProfileCompletion: (u: UserProfile) => number;
@@ -510,7 +512,19 @@ const INITIAL_CMS_AUDIT_LOGS: CmsAuditLog[] = [
 ];
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentView, setCurrentView] = useState<ViewTab>(() => loadStorage("coffeeverse_currentView", "home"));
+  const [currentView, setCurrentViewState] = useState<ViewTab>(() => {
+    if (typeof window !== "undefined") {
+      const fromUrl = resolveViewFromPath(window.location.pathname);
+      if (fromUrl) return fromUrl;
+    }
+    return loadStorage("coffeeverse_currentView", "home");
+  });
+  const setCurrentView = React.useCallback((view: ViewTab, fromRouter = false) => {
+    setCurrentViewState(view);
+    if (!fromRouter && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("coffeeverse:navigate", { detail: { view } }));
+    }
+  }, []);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(() => loadStorage("coffeeverse_selectedProductId", "c1"));
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(() => loadStorage("coffeeverse_selectedOrderId", "ord-1001"));
 
@@ -523,7 +537,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedCategorySlug, setSelectedCategorySlug] = useState<string>("all");
 
   // Multi-user state & isolated storage
-  const [allUsers, setAllUsers] = useState<UserProfile[]>(() => loadStorage("coffeeverse_allUsers", INITIAL_ALL_USERS));
+  const [deletedUserIds, setDeletedUserIds] = useState<string[]>(() =>
+    loadStorage("coffeeverse_deletedUserIds", [])
+  );
+  const firestoreUserIdsRef = useRef<Set<string>>(new Set());
+  const [allUsers, setAllUsers] = useState<UserProfile[]>(() => {
+    const initialDeleted = new Set<string>(loadStorage("coffeeverse_deletedUserIds", []));
+    const loaded = loadStorage<UserProfile[]>("coffeeverse_allUsers", INITIAL_ALL_USERS);
+    return loaded.filter((u) => !initialDeleted.has(u.id));
+  });
   const [user, setUser] = useState<UserProfile | null>(() => loadStorage("coffeeverse_user", null));
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -566,6 +588,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedBlogPostId, setSelectedBlogPostId] = useState<string | null>(() => loadStorage("coffeeverse_selectedBlogPostId", null));
 
   // Sync state to localStorage on every change
+  useEffect(() => { saveStorage("coffeeverse_deletedUserIds", deletedUserIds); }, [deletedUserIds]);
   useEffect(() => { saveStorage("coffeeverse_allUsers", allUsers); }, [allUsers]);
   useEffect(() => { saveStorage("coffeeverse_userCarts", userCarts); }, [userCarts]);
   useEffect(() => { saveStorage("coffeeverse_userWishlists", userWishlists); }, [userWishlists]);
@@ -579,7 +602,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => { saveStorage("coffeeverse_cmsBlogs", cmsBlogs); }, [cmsBlogs]);
   useEffect(() => { saveStorage("coffeeverse_selectedBlogPostId", selectedBlogPostId); }, [selectedBlogPostId]);
 
-  useEffect(() => { saveStorage("coffeeverse_currentView", currentView); }, [currentView]);
+  useEffect(() => {
+    saveStorage("coffeeverse_currentView", currentView);
+  }, [currentView]);
   useEffect(() => { saveStorage("coffeeverse_selectedProductId", selectedProductId); }, [selectedProductId]);
   useEffect(() => { saveStorage("coffeeverse_selectedOrderId", selectedOrderId); }, [selectedOrderId]);
   useEffect(() => { saveStorage("coffeeverse_role", role); }, [role]);
@@ -600,6 +625,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const SYNCED_KEYS = new Set([
       "coffeeverse_allUsers",
+      "coffeeverse_deletedUserIds",
       "coffeeverse_user",
       "coffeeverse_userCarts",
       "coffeeverse_userWishlists",
@@ -630,6 +656,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const parsed = JSON.parse(e.newValue);
         switch (e.key) {
           case "coffeeverse_allUsers": setAllUsers(parsed); break;
+          case "coffeeverse_deletedUserIds": setDeletedUserIds(Array.isArray(parsed) ? parsed : []); break;
           case "coffeeverse_user": setUser(parsed); break;
           case "coffeeverse_userCarts": setUserCarts(parsed); break;
           case "coffeeverse_userWishlists": setUserWishlists(parsed); break;
@@ -855,12 +882,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (isAdminSession) {
       unsubs.push(
         subscribeAdminUsers((fsUsers) => {
-          if (fsUsers.length === 0) return;
+          const nextFsIds = new Set(fsUsers.map((u) => u.id));
+          const prevFsIds = firestoreUserIdsRef.current;
+          const deletedInDbIds = new Set<string>();
+          prevFsIds.forEach((id) => {
+            if (!nextFsIds.has(id)) deletedInDbIds.add(id);
+          });
+          firestoreUserIdsRef.current = nextFsIds;
+
+          const localDeleted = new Set<string>(loadStorage("coffeeverse_deletedUserIds", []));
           setAllUsers((prev) => {
             const byId = new Map<string, UserProfile>();
-            prev.forEach((u) => byId.set(u.id, u));
-            fsUsers.forEach((fu) => byId.set(fu.id, { ...(byId.get(fu.id) || {}), ...fu }));
-            return Array.from(byId.values());
+            prev.forEach((u) => {
+              if (!deletedInDbIds.has(u.id) && !localDeleted.has(u.id)) {
+                byId.set(u.id, u);
+              }
+            });
+            fsUsers.forEach((fu) => {
+              byId.set(fu.id, { ...(byId.get(fu.id) || {}), ...fu });
+            });
+            const merged = Array.from(byId.values());
+            saveStorage("coffeeverse_allUsers", merged);
+            return merged;
           });
         })
       );
@@ -1481,16 +1524,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     logUserActivity(userId, "ADMIN_CHANGE_STATUS", `Admin mengubah status akun menjadi ${status}`);
   };
 
-  const deleteUserByAdmin = (userId: string) => {
-    const next = allUsers.filter((u) => u.id !== userId);
-    setAllUsers(next);
-    saveStorage("coffeeverse_allUsers", next);
-    if (user?.id === userId) logout();
-    if (firebaseUser && role === "admin") {
-      deleteFirestoreDoc("users", userId);
+  const deleteUserByAdmin = async (
+    userId: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const target = allUsers.find((u) => u.id === userId);
+    if (!target) {
+      return { success: false, message: "Akun pengguna tidak ditemukan." };
     }
-    logUserActivity(userId, "ADMIN_DELETE_USER", `Admin menghapus user ID: ${userId}`);
-    window.dispatchEvent(new Event("storage"));
+    if (user?.id === userId || (firebaseUser && firebaseUser.uid === userId)) {
+      return { success: false, message: "Tidak dapat menghapus akun admin yang sedang login." };
+    }
+    if (target.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+      return { success: false, message: "Akun bootstrap admin utama dilindungi dan tidak dapat dihapus." };
+    }
+
+    const prevUsers = allUsers;
+    const prevCarts = userCarts;
+    const prevWishlists = userWishlists;
+    const prevPresences = livePresences;
+    const prevDeletedIds = deletedUserIds;
+
+    // Optimistic removal of user & isolated data
+    const nextUsers = allUsers.filter((u) => u.id !== userId);
+    const nextCarts = { ...userCarts };
+    delete nextCarts[userId];
+    const nextWishlists = { ...userWishlists };
+    delete nextWishlists[userId];
+    const nextPresences = livePresences.filter((p) => p.userId !== userId);
+    const nextDeletedIds = Array.from(new Set([...deletedUserIds, userId]));
+
+    setAllUsers(nextUsers);
+    saveStorage("coffeeverse_allUsers", nextUsers);
+    setUserCarts(nextCarts);
+    saveStorage("coffeeverse_userCarts", nextCarts);
+    setUserWishlists(nextWishlists);
+    saveStorage("coffeeverse_userWishlists", nextWishlists);
+    setLivePresences(nextPresences);
+    saveStorage("coffeeverse_livePresences", nextPresences);
+    setDeletedUserIds(nextDeletedIds);
+    saveStorage("coffeeverse_deletedUserIds", nextDeletedIds);
+
+    let dbNote = "dari penyimpanan lokal";
+    if (firebaseUser && role === "admin") {
+      const dbResult = await deleteUserCascadeFromFirestore(userId, {
+        name: target.name,
+        email: target.email,
+      });
+
+      if (!dbResult.success) {
+        // Roll back optimistic state on Firestore failure
+        setAllUsers(prevUsers);
+        saveStorage("coffeeverse_allUsers", prevUsers);
+        setUserCarts(prevCarts);
+        saveStorage("coffeeverse_userCarts", prevCarts);
+        setUserWishlists(prevWishlists);
+        saveStorage("coffeeverse_userWishlists", prevWishlists);
+        setLivePresences(prevPresences);
+        saveStorage("coffeeverse_livePresences", prevPresences);
+        setDeletedUserIds(prevDeletedIds);
+        saveStorage("coffeeverse_deletedUserIds", prevDeletedIds);
+        const errMsg = dbResult.error || "Gagal menghapus user dari database Firestore.";
+        addNotification({ title: "Gagal Menghapus Akun", message: errMsg, type: "error" });
+        return { success: false, message: errMsg };
+      }
+
+      firestoreUserIdsRef.current.delete(userId);
+      dbNote = dbResult.deletedFromDb
+        ? `permanen dari database (${dbResult.deletedDocs} dokumen dibersihkan)`
+        : "dari daftar pengguna lokal (akun demo tidak tersimpan di Firestore)";
+    }
+
+    const auditEntry: CmsAuditLog = {
+      id: `cms-del-usr-${Date.now()}`,
+      timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+      adminEmail: user?.email || BOOTSTRAP_ADMIN_EMAIL,
+      action: "DELETE_USER",
+      details: `Menghapus permanen user "${target.name}" (${target.email}) [${userId}]`,
+    };
+    setCmsAuditLogs((prev) => [auditEntry, ...prev]);
+    logUserActivity(userId, "ADMIN_DELETE_USER", `Admin menghapus user "${target.name}" (${userId})`);
+    const msg = `Akun "${target.name}" berhasil dihapus ${dbNote}.`;
+    addNotification({ title: "Akun Dihapus", message: msg, type: "success" });
+    return { success: true, message: msg };
   };
 
   const resetUserPasswordByAdmin = (userId: string): string => {

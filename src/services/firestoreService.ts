@@ -876,10 +876,144 @@ export async function saveCouponToFirestore(c: Coupon): Promise<void> {
 
 export async function deleteFirestoreDoc(collectionName: string, id: string): Promise<void> {
   if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+  const path = `${collectionName}/${safeId(id)}`;
   try {
     await deleteDoc(doc(db, collectionName, safeId(id)));
   } catch (error) {
-    console.warn(`Delete ${collectionName}/${id} warning:`, error);
+    console.warn(`Delete ${path} warning:`, error);
+  }
+}
+
+export interface DeleteUserResult {
+  success: boolean;
+  deletedFromDb: boolean;
+  deletedDocs: number;
+  error?: string;
+}
+
+export async function deleteUserCascadeFromFirestore(
+  userId: string,
+  meta?: { name?: string; email?: string }
+): Promise<DeleteUserResult> {
+  const current = auth.currentUser;
+  if (!current || !current.emailVerified) {
+    return {
+      success: true,
+      deletedFromDb: false,
+      deletedDocs: 0,
+    };
+  }
+
+  const targetUid = safeId(userId);
+  if (targetUid === current.uid) {
+    return {
+      success: false,
+      deletedFromDb: false,
+      deletedDocs: 0,
+      error: "Tidak dapat menghapus akun admin yang sedang digunakan.",
+    };
+  }
+  if (meta?.email && meta.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+    return {
+      success: false,
+      deletedFromDb: false,
+      deletedDocs: 0,
+      error: "Akun bootstrap admin utama dilindungi dan tidak dapat dihapus.",
+    };
+  }
+
+  let deletedDocs = 0;
+
+  try {
+    const userRef = doc(db, "users", targetUid);
+    const userSnap = await getDoc(userRef);
+
+    // 1. Delete user's ai_chats subcollection docs (bounded)
+    try {
+      const chatsSnap = await getDocs(
+        query(collection(db, "users", targetUid, "ai_chats"), limit(100))
+      );
+      if (!chatsSnap.empty) {
+        const chatBatch = writeBatch(db);
+        chatsSnap.docs.forEach((d) => chatBatch.delete(d.ref));
+        await chatBatch.commit();
+        deletedDocs += chatsSnap.size;
+      }
+    } catch (subErr) {
+      console.warn("Cleanup ai_chats warning:", subErr);
+    }
+
+    // 2. Delete user's real-time sitePresence entries (bounded)
+    try {
+      const presSnap = await getDocs(
+        query(collection(db, "sitePresence"), where("userId", "==", targetUid), limit(50))
+      );
+      if (!presSnap.empty) {
+        const presBatch = writeBatch(db);
+        presSnap.docs.forEach((d) => presBatch.delete(d.ref));
+        await presBatch.commit();
+        deletedDocs += presSnap.size;
+      }
+    } catch (presErr) {
+      console.warn("Cleanup sitePresence warning:", presErr);
+    }
+
+    // 3. Remove admin ACL marker doc if present
+    try {
+      const adminRef = doc(db, "admins", targetUid);
+      const adminSnap = await getDoc(adminRef);
+      if (adminSnap.exists()) {
+        await deleteDoc(adminRef);
+        deletedDocs += 1;
+      }
+    } catch (admErr) {
+      console.warn("Cleanup admins ACL warning:", admErr);
+    }
+
+    // 4. Delete primary user profile doc if stored in Firestore
+    const existedInDb = userSnap.exists();
+    if (existedInDb) {
+      await deleteDoc(userRef);
+      deletedDocs += 1;
+    }
+
+    // 5. Record immutable audit trail in cmsAuditLogs
+    try {
+      const logId = safeId(`del-usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
+      await setDoc(doc(db, "cmsAuditLogs", logId), {
+        adminUid: current.uid,
+        adminEmail: clip(current.email || BOOTSTRAP_ADMIN_EMAIL, 200),
+        action: "DELETE_USER",
+        details: clip(
+          `Menghapus permanen user "${meta?.name || targetUid}" (${meta?.email || targetUid}) [${targetUid}] · ${deletedDocs} dokumen dibersihkan`,
+          1000
+        ),
+        createdAt: serverTimestamp(),
+      });
+    } catch (auditErr) {
+      console.warn("Audit log DELETE_USER warning:", auditErr);
+    }
+
+    return {
+      success: true,
+      deletedFromDb: existedInDb || deletedDocs > 0,
+      deletedDocs,
+    };
+  } catch (error) {
+    const rawMsg = error instanceof Error ? error.message : String(error);
+    try {
+      handleFirestoreError(error, OperationType.DELETE, `users/${targetUid}`);
+    } catch (wrapped) {
+      console.error("Structured deleteUser error:", wrapped);
+    }
+    return {
+      success: false,
+      deletedFromDb: false,
+      deletedDocs,
+      error: rawMsg.includes("Missing or insufficient permissions")
+        ? "Izin Firestore ditolak. Pastikan Anda masuk sebagai admin terverifikasi."
+        : `Gagal menghapus user dari database: ${rawMsg}`,
+    };
   }
 }
 

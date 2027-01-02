@@ -13,7 +13,7 @@ import {
   Printer,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { InvoiceModal } from "../../components/InvoiceModal";
+import { InvoiceModal } from "../../components/shared/InvoiceModal";
 
 export const OrderTrackingView: React.FC = () => {
   const { orders, selectedOrderId, setCurrentView, formatPrice } = useApp();

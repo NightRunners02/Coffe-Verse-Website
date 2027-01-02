@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   ShoppingBag,
   Heart,
@@ -12,22 +13,20 @@ import {
   LayoutDashboard,
   Package,
 } from "lucide-react";
-import { useApp, ViewTab } from "../context/AppContext";
+import { useApp } from "../../context/AppContext";
 import { AnimatePresence, motion } from "motion/react";
 
-const NAV_LINKS: { id: ViewTab; label: string }[] = [
-  { id: "home", label: "Beranda" },
-  { id: "menu", label: "Menu" },
-  { id: "ratings", label: "Rating" },
-  { id: "ai-barista", label: "AI Barista" },
-  { id: "locations", label: "Lokasi" },
-  { id: "blog", label: "Blog" },
+const NAV_LINKS: { to: string; label: string; end?: boolean }[] = [
+  { to: "/", label: "Beranda", end: true },
+  { to: "/menu", label: "Menu" },
+  { to: "/ratings", label: "Rating" },
+  { to: "/ai-barista", label: "AI Barista" },
+  { to: "/locations", label: "Lokasi" },
+  { to: "/blog", label: "Blog" },
 ];
 
 export const Header: React.FC = () => {
   const {
-    currentView,
-    setCurrentView,
     role,
     isDarkMode,
     toggleDarkMode,
@@ -37,36 +36,43 @@ export const Header: React.FC = () => {
     logout,
   } = useApp();
 
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
   const cartItemCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  const handleNavClick = (view: ViewTab) => {
-    setCurrentView(view);
+  const closeMenus = () => {
     setMobileMenuOpen(false);
     setProfileDropdownOpen(false);
+  };
+
+  const isNavActive = (to: string, end?: boolean) => {
+    if (end) return location.pathname === "/";
+    return location.pathname === to || location.pathname.startsWith(`${to}/`);
   };
 
   return (
     <header className="sticky top-0 z-50 bg-[#FAF9F6]/90 dark:bg-stone-950/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Zone 1: Single-line Brand Wordmark */}
-        <button
-          onClick={() => handleNavClick("home")}
+        {/* Zone 1: Brand Wordmark */}
+        <Link
+          to="/"
+          onClick={closeMenus}
           className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0 focus:outline-none"
         >
           Coffee<span className="text-amber-700 dark:text-amber-400">Verse</span>
-        </button>
+        </Link>
 
-        {/* Zone 2: Clean Desktop Navigation (5 concise links) */}
+        {/* Zone 2: Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-6 lg:gap-8">
           {NAV_LINKS.map((link) => {
-            const active = currentView === link.id;
+            const active = isNavActive(link.to, link.end);
             return (
-              <button
-                key={link.id}
-                onClick={() => handleNavClick(link.id)}
+              <Link
+                key={link.to}
+                to={link.to}
+                onClick={closeMenus}
                 className={`text-sm whitespace-nowrap shrink-0 transition-colors relative py-1 ${
                   active
                     ? "font-semibold text-stone-900 dark:text-white"
@@ -80,20 +86,21 @@ export const Header: React.FC = () => {
                     className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-amber-600 dark:bg-amber-400"
                   />
                 )}
-              </button>
+              </Link>
             );
           })}
           {role === "admin" && (
-            <button
-              onClick={() => handleNavClick("admin-dashboard")}
+            <Link
+              to="/admin/dashboard"
+              onClick={closeMenus}
               className="text-sm font-semibold whitespace-nowrap shrink-0 text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 transition-colors"
             >
               Admin
-            </button>
+            </Link>
           )}
         </nav>
 
-        {/* Zone 3: Minimal Utility Controls */}
+        {/* Zone 3: Utility Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={toggleDarkMode}
@@ -103,8 +110,9 @@ export const Header: React.FC = () => {
             {isDarkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
           </button>
 
-          <button
-            onClick={() => handleNavClick("wishlist")}
+          <Link
+            to="/wishlist"
+            onClick={closeMenus}
             aria-label="Favorit"
             className="hidden sm:flex p-2 rounded-full text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 relative transition-colors"
           >
@@ -114,10 +122,11 @@ export const Header: React.FC = () => {
                 {wishlistIds.length}
               </span>
             )}
-          </button>
+          </Link>
 
-          <button
-            onClick={() => handleNavClick("cart")}
+          <Link
+            to="/cart"
+            onClick={closeMenus}
             aria-label="Keranjang belanja"
             className="hidden sm:flex p-2 rounded-full text-stone-700 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 relative transition-colors"
           >
@@ -127,7 +136,7 @@ export const Header: React.FC = () => {
                 {cartItemCount}
               </span>
             )}
-          </button>
+          </Link>
 
           <div className="relative pl-1">
             {user ? (
@@ -144,12 +153,13 @@ export const Header: React.FC = () => {
                 <ChevronDown className="w-3.5 h-3.5 text-stone-500 hidden sm:block" />
               </button>
             ) : (
-              <button
-                onClick={() => handleNavClick("user-login")}
-                className="px-4 py-2 rounded-lg bg-stone-900 dark:bg-amber-500 hover:bg-stone-800 dark:hover:bg-amber-400 text-white dark:text-stone-950 text-xs font-semibold whitespace-nowrap transition-colors"
+              <Link
+                to="/login"
+                onClick={closeMenus}
+                className="inline-block px-4 py-2 rounded-lg bg-stone-900 dark:bg-amber-500 hover:bg-stone-800 dark:hover:bg-amber-400 text-white dark:text-stone-950 text-xs font-semibold whitespace-nowrap transition-colors"
               >
                 Masuk
-              </button>
+              </Link>
             )}
 
             <AnimatePresence>
@@ -172,28 +182,31 @@ export const Header: React.FC = () => {
                   </div>
 
                   <div className="py-1">
-                    <button
-                      onClick={() => handleNavClick("user-dashboard")}
+                    <Link
+                      to="/customer/orders"
+                      onClick={closeMenus}
                       className="w-full text-left px-4 py-2 text-xs text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-2.5 font-medium"
                     >
                       <User className="w-4 h-4 text-stone-400" />
                       Profil & Akun
-                    </button>
-                    <button
-                      onClick={() => handleNavClick("order-tracking")}
+                    </Link>
+                    <Link
+                      to="/order-tracking"
+                      onClick={closeMenus}
                       className="w-full text-left px-4 py-2 text-xs text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-2.5 font-medium"
                     >
                       <Package className="w-4 h-4 text-stone-400" />
                       Pesanan Saya
-                    </button>
+                    </Link>
                     {role === "admin" && (
-                      <button
-                        onClick={() => handleNavClick("admin-dashboard")}
+                      <Link
+                        to="/admin/dashboard"
+                        onClick={closeMenus}
                         className="w-full text-left px-4 py-2 text-xs text-amber-700 dark:text-amber-400 font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-2.5"
                       >
                         <LayoutDashboard className="w-4 h-4" />
                         Admin Dashboard
-                      </button>
+                      </Link>
                     )}
                   </div>
 
@@ -235,24 +248,29 @@ export const Header: React.FC = () => {
             className="md:hidden overflow-hidden bg-[#FAF9F6] dark:bg-stone-950 border-b border-stone-200 dark:border-stone-800 px-4 py-4 space-y-1"
           >
             {NAV_LINKS.map((link) => (
-              <button
-                key={link.id}
-                onClick={() => handleNavClick(link.id)}
-                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
-                  currentView === link.id
-                    ? "bg-stone-200/70 dark:bg-stone-800 text-stone-900 dark:text-white font-semibold"
-                    : "text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-900"
-                }`}
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                onClick={closeMenus}
+                className={({ isActive }) =>
+                  `block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
+                    isActive
+                      ? "bg-stone-200/70 dark:bg-stone-800 text-stone-900 dark:text-white font-semibold"
+                      : "text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-900"
+                  }`
+                }
               >
                 {link.label}
-              </button>
+              </NavLink>
             ))}
-            <button
-              onClick={() => handleNavClick(role === "admin" ? "admin-dashboard" : "admin-login")}
+            <Link
+              to={role === "admin" ? "/admin/dashboard" : "/admin-login"}
+              onClick={closeMenus}
               className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-400 hover:bg-stone-100 dark:hover:bg-stone-900"
             >
               Portal Admin
-            </button>
+            </Link>
           </motion.div>
         )}
       </AnimatePresence>

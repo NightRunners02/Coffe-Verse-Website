@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   User as UserIcon,
   ShoppingBag,
@@ -23,12 +23,24 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { DashboardTableSkeleton, ProductGridSkeleton } from "../../components/SkeletonLoaders";
-import { InvoiceModal } from "../../components/InvoiceModal";
+import { DashboardTableSkeleton, ProductGridSkeleton } from "../../components/common/SkeletonLoaders";
+import { InvoiceModal } from "../../components/shared/InvoiceModal";
 import { Order, UserProfile } from "../../types";
 import { AnimatePresence, motion } from "motion/react";
 
-export const UserDashboardView: React.FC = () => {
+export type CustomerDashboardTab = "orders" | "rewards" | "wishlist" | "addresses" | "profile" | "security";
+
+interface UserDashboardViewProps {
+  initialTab?: CustomerDashboardTab;
+  lockedTab?: boolean;
+  embeddedInLayout?: boolean;
+}
+
+export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
+  initialTab = "orders",
+  lockedTab = false,
+  embeddedInLayout = false,
+}) => {
   const {
     user,
     orders = [],
@@ -46,7 +58,10 @@ export const UserDashboardView: React.FC = () => {
     getUserProfileCompletion,
     redeemRewardPointsForCoupon,
   } = useApp();
-  const [activeTab, setActiveTab] = useState<"orders" | "rewards" | "wishlist" | "addresses" | "profile" | "security">("orders");
+  const [activeTab, setActiveTab] = useState<CustomerDashboardTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [isLoading, setIsLoading] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
@@ -283,7 +298,8 @@ export const UserDashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabs Bar */}
+      {/* Tabs Bar (hidden when rendered inside dedicated CustomerLayout route) */}
+      {!(embeddedInLayout && lockedTab) && (
       <div className="flex items-center gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs font-bold overflow-x-auto scrollbar-none">
         <motion.button
           whileTap={{ scale: 0.96 }}
@@ -363,6 +379,7 @@ export const UserDashboardView: React.FC = () => {
           <span>Keamanan Akun</span>
         </motion.button>
       </div>
+      )}
 
       {/* Skeleton Loading State */}
       {isLoading ? (

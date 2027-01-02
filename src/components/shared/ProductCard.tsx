@@ -1,8 +1,9 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Star, Heart, ShoppingBag } from "lucide-react";
-import { Product } from "../types";
-import { useApp } from "../context/AppContext";
-import signatureLatteImg from "../assets/images/signature_latte_cup_1798456579404.jpg";
+import { Product } from "../../types";
+import { useApp } from "../../context/AppContext";
+import signatureLatteImg from "../../assets/images/signature_latte_cup_1798456579404.jpg";
 
 interface ProductCardProps {
   product: Product;
@@ -14,8 +15,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onAddToCartCustom,
 }) => {
-  const { formatPrice, isInWishlist, toggleWishlist, addToCart, setSelectedProductId, setCurrentView } =
+  const { formatPrice, isInWishlist, toggleWishlist, addToCart, setSelectedProductId } =
     useApp();
+  const navigate = useNavigate();
   const [imgFailed, setImgFailed] = useState(false);
 
   const isLiked = isInWishlist(product.id);
@@ -25,7 +27,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const handleCardClick = () => {
     setSelectedProductId(product.id);
-    setCurrentView("product-detail");
+    navigate(`/menu/${product.slug || product.id}`);
   };
 
   const handleQuickAdd = (e: React.MouseEvent) => {

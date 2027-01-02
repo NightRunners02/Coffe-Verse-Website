@@ -329,7 +329,8 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create, update: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().grantedAt == request.time;
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid
+        && (!('email' in existing()) || existing().email != 'funxyle@gmail.com');
     }
 
     match /products/{productId} {
@@ -373,7 +374,8 @@ service cloud.firestore {
           )
           || isAdmin()
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid
+        && (!('email' in existing()) || existing().email != 'funxyle@gmail.com');
 
       match /ai_chats/{messageId} {
         allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());

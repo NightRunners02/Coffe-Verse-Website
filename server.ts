@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import {
   processAiBaristaRequest,
+  streamAiBaristaRequest,
   type AiBaristaRequestBody,
 } from "./api/ai-barista";
 
@@ -24,7 +25,13 @@ async function startServer() {
   });
 
   app.post("/api/ai-barista", async (req, res) => {
-    const result = await processAiBaristaRequest(req.body as AiBaristaRequestBody);
+    const body = req.body as AiBaristaRequestBody | undefined;
+    const accept = String(req.headers.accept || "");
+    if (body?.stream || accept.includes("text/event-stream")) {
+      await streamAiBaristaRequest(body, res);
+      return;
+    }
+    const result = await processAiBaristaRequest(body);
     return res.status(result.statusCode).json(result.payload);
   });
 

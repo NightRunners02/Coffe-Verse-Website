@@ -9,11 +9,15 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { ProductCard } from "../../components/ProductCard";
+import { ProductCard } from "../../components/shared/ProductCard";
 import { RatingSection } from "../ratings/RatingSection";
-import { ProductCustomization } from "../../types";
+import { Product, ProductCustomization } from "../../types";
 
-export const ProductDetailView: React.FC = () => {
+interface ProductDetailViewProps {
+  productOverride?: Product;
+}
+
+export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ productOverride }) => {
   const {
     products,
     selectedProductId,
@@ -25,9 +29,13 @@ export const ProductDetailView: React.FC = () => {
     formatPrice,
   } = useApp();
 
-  const product = products.find((p) => p.id === selectedProductId) || products[0];
+  const product = productOverride || products.find((p) => p.id === selectedProductId) || products[0];
   const [selectedImage, setSelectedImage] = useState(product?.thumbnail || "");
   const [activeTab, setActiveTab] = useState<"desc" | "ingredients" | "reviews">("desc");
+
+  React.useEffect(() => {
+    setSelectedImage(product?.thumbnail || "");
+  }, [product?.id, product?.thumbnail]);
 
   // Customization state
   const [quantity, setQuantity] = useState(1);

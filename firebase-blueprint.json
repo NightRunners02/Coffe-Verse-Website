@@ -210,7 +210,7 @@
     },
     "CmsAuditLog": {
       "title": "CmsAuditLog",
-      "description": "Admin-only audit trail entry for CMS mutations.",
+      "description": "Admin-only immutable audit trail entry for CMS and user management mutations (e.g., DELETE_USER).",
       "type": "object",
       "properties": {
         "adminUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
@@ -271,7 +271,7 @@
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user account profiles containing PII."
+      "description": "Private user account profiles containing PII; admin deletion cascades ai_chats, admins ACL, and sitePresence."
     },
     "/users/{userId}/ai_chats/{messageId}": {
       "schema": { "$ref": "#/entities/AiChatMessage" },
@@ -315,7 +315,7 @@
     },
     "/cmsAuditLogs/{logId}": {
       "schema": { "$ref": "#/entities/CmsAuditLog" },
-      "description": "Admin-only immutable audit trail for CMS operations."
+      "description": "Admin-only immutable audit trail for CMS and admin user management operations."
     },
     "/sitePresence/{sessionId}": {
       "schema": { "$ref": "#/entities/SitePresence" },

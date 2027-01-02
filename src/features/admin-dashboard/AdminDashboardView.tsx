@@ -58,9 +58,10 @@ import {
   DashboardWidgetSkeleton,
   DashboardTableSkeleton,
   DashboardChartSkeleton,
-} from "../../components/SkeletonLoaders";
-import { InvoiceModal } from "../../components/InvoiceModal";
+} from "../../components/common/SkeletonLoaders";
+import { InvoiceModal } from "../../components/shared/InvoiceModal";
 import { AdminRatingsPanel } from "../ratings/AdminRatingsPanel";
+import { BOOTSTRAP_ADMIN_EMAIL } from "../../lib/firebase";
 import { MOCK_SYSTEM_LOGS } from "../../data/mockData";
 import { Product, Coupon, UserProfile, UserStatus, FaqItem, CmsStore, OurStoryEvent, CmsAuditLog, BlogPost, Order, OrderStatus, CategorySlug } from "../../types";
 import {
@@ -107,7 +108,34 @@ const parseMarkdownToHtml = (markdown: string): string => {
   return html;
 };
 
-export const AdminDashboardView: React.FC = () => {
+export type AdminDashboardTab =
+  | "overview"
+  | "users"
+  | "products"
+  | "orders"
+  | "ratings"
+  | "inventory"
+  | "coupons"
+  | "subscribers"
+  | "profile"
+  | "logs"
+  | "cms-faq"
+  | "cms-store"
+  | "cms-story"
+  | "cms-blog"
+  | "cms-brew-guide";
+
+interface AdminDashboardViewProps {
+  initialTab?: AdminDashboardTab;
+  lockedTab?: boolean;
+  embeddedInLayout?: boolean;
+}
+
+export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
+  initialTab = "overview",
+  lockedTab = false,
+  embeddedInLayout = false,
+}) => {
   const {
     products,
     categories,
@@ -161,9 +189,10 @@ export const AdminDashboardView: React.FC = () => {
     reviews = [],
   } = useApp();
 
-  const [adminTab, setAdminTab] = useState<
-    "overview" | "users" | "products" | "orders" | "ratings" | "inventory" | "coupons" | "subscribers" | "profile" | "logs" | "cms-faq" | "cms-store" | "cms-story" | "cms-blog" | "cms-brew-guide"
-  >("overview");
+  const [adminTab, setAdminTab] = useState<AdminDashboardTab>(initialTab);
+  useEffect(() => {
+    setAdminTab(initialTab);
+  }, [initialTab]);
   const [isLoading, setIsLoading] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -214,6 +243,8 @@ export const AdminDashboardView: React.FC = () => {
   const [selectedDetailUser, setSelectedDetailUser] = useState<UserProfile | null>(null);
   const [userModalTab, setUserModalTab] = useState<"info" | "orders" | "payments" | "logs">("info");
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<UserProfile | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
 
   // Tab switch loading simulation with Skeleton feedback
   const handleTabChange = (tabId: typeof adminTab) => {
@@ -752,7 +783,8 @@ export const AdminDashboardView: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header */}
+      {/* Header (hidden when embedded in AdminLayout) */}
+      {!embeddedInLayout && (
       <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl">
         <div>
           <div className="flex items-center gap-2 text-amber-400 font-mono text-xs font-bold mb-1">
@@ -809,8 +841,10 @@ export const AdminDashboardView: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
 
-      {/* Admin Tabs */}
+      {/* Admin Tabs (hidden when locked inside dedicated AdminLayout route) */}
+      {!(embeddedInLayout && lockedTab) && (
       <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs font-bold overflow-x-auto">
         {[
           { id: "overview", label: "Overview & Analytics", icon: BarChart3 },
@@ -846,6 +880,7 @@ export const AdminDashboardView: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       {/* Skeleton Loading State */}
       {isLoading ? (
@@ -1203,16 +1238,16 @@ export const AdminDashboardView: React.FC = () => {
                                   <Key className="w-4 h-4" />
                                 </button>
 
-                                {/* Delete User (Only allowed if not current admin) */}
-                                {u.id !== user?.id && (
+                                {/* Delete User (Protected: cannot delete self or bootstrap admin) */}
+                                {u.id !== user?.id &&
+                                  u.email?.toLowerCase() !== BOOTSTRAP_ADMIN_EMAIL.toLowerCase() && (
                                   <button
-                                    onClick={() => {
-                                      if (confirm(`Apakah Anda yakin ingin menghapus akun "${u.name}" secara permanen? Seluruh data terisolasi user ini akan dibersihkan.`)) {
-                                        deleteUserByAdmin(u.id);
-                                      }
-                                    }}
-                                    className="p-1.5 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
+                                    type="button"
+                                    onClick={() => setPendingDeleteUser(u)}
+                                    disabled={isDeletingUser}
+                                    className="p-1.5 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all disabled:opacity-50"
                                     title="Hapus Akun User Permanen"
+                                    aria-label={`Hapus akun ${u.name}`}
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -4585,6 +4620,103 @@ export const AdminDashboardView: React.FC = () => {
                 Simpan Perubahan User
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Delete User Confirmation Modal */}
+      {pendingDeleteUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-user-modal-title"
+        >
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3
+                    id="delete-user-modal-title"
+                    className="text-base font-black text-zinc-900 dark:text-white"
+                  >
+                    Hapus Akun Permanen?
+                  </h3>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Tindakan ini tidak dapat dibatalkan.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={() => setPendingDeleteUser(null)}
+                className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+                aria-label="Tutup dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/70 rounded-2xl p-3.5 flex items-center gap-3">
+              <img
+                src={pendingDeleteUser.avatar}
+                alt={pendingDeleteUser.name}
+                referrerPolicy="no-referrer"
+                className="w-10 h-10 rounded-full object-cover bg-zinc-200 shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                  {pendingDeleteUser.name}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  {pendingDeleteUser.email}
+                </p>
+                <p className="text-[10px] font-mono text-amber-600 dark:text-amber-400 uppercase">
+                  {pendingDeleteUser.role} · ID: {pendingDeleteUser.id}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              Profil pengguna, riwayat chat AI Barista, status kehadiran real-time, keranjang, dan
+              wishlist terisolasi milik akun ini akan dibersihkan dari database serta dicatat dalam
+              log audit admin.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={() => setPendingDeleteUser(null)}
+                className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={async () => {
+                  const target = pendingDeleteUser;
+                  if (!target) return;
+                  setIsDeletingUser(true);
+                  const res = await deleteUserByAdmin(target.id);
+                  setIsDeletingUser(false);
+                  if (res.success) {
+                    if (selectedDetailUser?.id === target.id) setSelectedDetailUser(null);
+                    if (editingUser?.id === target.id) setEditingUser(null);
+                    setPendingDeleteUser(null);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-md flex items-center gap-2 transition-colors disabled:opacity-60"
+              >
+                <Trash2 className={`w-3.5 h-3.5 ${isDeletingUser ? "animate-pulse" : ""}`} />
+                <span>{isDeletingUser ? "Menghapus..." : "Hapus Permanen"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
