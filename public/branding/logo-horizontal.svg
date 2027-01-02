@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 96" fill="none">
+  <defs>
+    <linearGradient id="cvh-gold" x1="16" y1="84" x2="88" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C89B5C"/>
+      <stop offset="55%" stop-color="#E5C99B"/>
+      <stop offset="100%" stop-color="#C89B5C"/>
+    </linearGradient>
+    <linearGradient id="cvh-cup" x1="52" y1="40" x2="52" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6F452C"/>
+      <stop offset="100%" stop-color="#21140F"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4, 2) scale(0.76)">
+    <path d="M18 76 C12 56, 36 32, 72 30 C94 29, 108 38, 104 54" stroke="url(#cvh-gold)" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
+    <path d="M32 50 H80 V66 C80 80.5 69.5 91 56 91 C42.5 91 32 80.5 32 66 V50 Z" fill="url(#cvh-cup)" stroke="#C89B5C" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="56" cy="50" rx="24" ry="4.5" fill="#21140F" stroke="#E5C99B" stroke-width="2"/>
+    <path d="M80 55 H86.5 C91.8 55 95.5 58.8 95.5 64 C95.5 69.2 91.8 73 86.5 73 H79" stroke="#C89B5C" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M26 97 C38 103 74 103 86 97" stroke="#C89B5C" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M104 54 C99 72, 68 89, 34 86 C23 85, 19 81, 18 76" stroke="url(#cvh-gold)" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="96" cy="41" r="4.2" fill="#E5C99B"/>
+    <path d="M56 44 C56 36, 48 33, 50 25 C51.5 19, 57 17, 57 12" stroke="#C89B5C" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M57 5 L59.4 10.8 L65 13 L59.4 15.2 L57 21 L54.6 15.2 L49 13 L54.6 10.8 Z" fill="#C89B5C"/>
+  </g>
+  <text x="108" y="52" font-family="Fraunces, Georgia, serif" font-size="30" font-weight="700" fill="#21140F" letter-spacing="-0.5">
+    Coffee<tspan fill="#6F452C">Verse</tspan>
+  </text>
+  <text x="110" y="72" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" fill="#C89B5C" letter-spacing="4.5">
+    ELITE ROASTERY
+  </text>
+</svg>

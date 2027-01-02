@@ -15,6 +15,7 @@ import {
 import { Header } from "../components/layout/Header";
 import { Footer } from "../components/layout/Footer";
 import { useApp } from "../context/AppContext";
+import { BrandLogo } from "../components/brand";
 
 const CUSTOMER_NAV = [
   { to: "/customer/orders", label: "Riwayat Pesanan", icon: ShoppingBag },
@@ -87,6 +88,9 @@ export const CustomerLayout: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Desktop Sidebar */}
           <aside className="hidden lg:flex lg:col-span-3 flex-col bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 rounded-2xl p-4 space-y-4 sticky top-24">
+            <div className="pb-3 border-b border-stone-100 dark:border-stone-800">
+              <BrandLogo variant="horizontal" tone="auto" size="xs" subtitle="Customer Portal" />
+            </div>
             {user && (
               <div className="flex items-center gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
                 <img

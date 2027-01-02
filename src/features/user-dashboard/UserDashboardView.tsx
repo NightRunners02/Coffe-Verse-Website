@@ -25,6 +25,7 @@ import {
 import { useApp } from "../../context/AppContext";
 import { DashboardTableSkeleton, ProductGridSkeleton } from "../../components/common/SkeletonLoaders";
 import { InvoiceModal } from "../../components/shared/InvoiceModal";
+import { BrandLogo } from "../../components/brand";
 import { Order, UserProfile } from "../../types";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -217,24 +218,29 @@ export const UserDashboardView: React.FC<UserDashboardViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Profile Header Banner */}
-      <div className="bg-gradient-to-r from-amber-950 via-zinc-900 to-amber-900 border border-amber-800/40 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-gradient-to-r from-[#21140F] via-[#3B2318] to-[#6F452C] border border-[#C89B5C]/35 rounded-3xl p-6 sm:p-8 text-[#F5EBDD] shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <img
-            src={user.avatar}
-            alt={user.name}
-            className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-500 shadow-md"
-          />
+          <div className="relative shrink-0">
+            <img
+              src={user.avatar}
+              alt={user.name}
+              className="w-16 h-16 rounded-2xl object-cover border-2 border-[#C89B5C] shadow-md"
+            />
+            <span className="absolute -bottom-1.5 -right-1.5">
+              <BrandLogo variant="symbol" tone="light" size="xs" showBadgeFrame />
+            </span>
+          </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-black font-display">{user.name}</h1>
-              <span className="bg-amber-500 text-zinc-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+              <span className="bg-[#C89B5C] text-[#21140F] text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
                 {user.tier || "Silver"} Member
               </span>
               <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
                 {user.status || "Active"}
               </span>
             </div>
-            <p className="text-xs text-zinc-300 mt-0.5">@{user.username || "user"} • {user.email} • {user.phone}</p>
+            <p className="text-xs text-[#E5C99B]/85 mt-0.5">@{user.username || "user"} • {user.email} • {user.phone}</p>
           </div>
         </div>
 

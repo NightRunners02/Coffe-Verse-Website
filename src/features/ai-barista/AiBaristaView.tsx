@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Send,
-  Coffee,
   Trash2,
   Thermometer,
   Scale,
@@ -25,6 +24,7 @@ import {
 import { MarkdownMessage } from "./MarkdownMessage";
 import { QuickReplyBar } from "./QuickReplyBar";
 import { RecommendedProductStrip } from "./RecommendedProductStrip";
+import { BrandLogo } from "../../components/brand";
 
 interface BrewRecipe {
   method: string;
@@ -655,12 +655,10 @@ export const AiBaristaView: React.FC = () => {
         {/* Clean Modern Coffee Shop Header */}
         <header className="px-4 sm:px-6 py-4 border-b border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950/60 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-stone-900 dark:bg-amber-500 text-amber-400 dark:text-stone-950 flex items-center justify-center shrink-0">
-              <Coffee className="w-5 h-5" strokeWidth={2} />
-            </div>
+            <BrandLogo variant="symbol" tone="light" size="md" showBadgeFrame />
             <div className="min-w-0">
               <h1 className="font-display text-base sm:text-lg font-semibold text-stone-900 dark:text-white tracking-tight truncate">
-                Coffee Verse AI Barista
+                CoffeeVerse Elite AI Barista
               </h1>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
                 <span>Your Personal Coffee Assistant</span>
@@ -894,16 +892,14 @@ export const AiBaristaView: React.FC = () => {
               transition={{ duration: 0.22 }}
               className="py-10 sm:py-16 flex flex-col items-center text-center max-w-xl mx-auto space-y-6"
             >
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center">
-                <Coffee className="w-7 h-7" strokeWidth={1.75} />
-              </div>
+              <BrandLogo variant="symbol" tone="light" size="lg" showBadgeFrame />
 
               <div className="space-y-2.5">
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-stone-900 dark:text-white tracking-tight">
                   Hello, Coffee Lover!
                 </h2>
                 <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
-                  Selamat datang di Coffee Verse! Aku AI Barista kamu. Mau mencari kopi favorit atau
+                  Selamat datang di CoffeeVerse Elite! Aku AI Barista kamu. Mau mencari kopi favorit atau
                   butuh rekomendasi minuman hari ini?
                 </p>
               </div>
@@ -942,11 +938,8 @@ export const AiBaristaView: React.FC = () => {
                 >
                   {/* AI Barista Avatar */}
                   {msg.role === "assistant" && (
-                    <div
-                      className="w-8 h-8 rounded-full bg-stone-900 dark:bg-amber-500 text-amber-400 dark:text-stone-950 flex items-center justify-center shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    >
-                      <Coffee className="w-4 h-4" strokeWidth={2} />
+                    <div className="shrink-0 mt-0.5" aria-hidden="true">
+                      <BrandLogo variant="symbol" tone="light" size="sm" showBadgeFrame />
                     </div>
                   )}
 

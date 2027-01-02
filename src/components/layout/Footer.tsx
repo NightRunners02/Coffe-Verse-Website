@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import { BrandLogo } from "../brand";
 
 export const Footer: React.FC = () => {
   const { subscribeNewsletter } = useApp();
@@ -20,17 +21,19 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-stone-950 text-stone-300 pt-16 pb-10 border-t border-stone-800/80">
+    <footer className="bg-[#21140F] text-[#F5EBDD]/85 pt-16 pb-10 border-t border-[#C89B5C]/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-stone-800/80">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-[#C89B5C]/15">
           <div className="lg:col-span-2 space-y-4">
-            <Link
-              to="/"
-              className="font-display text-2xl font-semibold text-white tracking-tight inline-block"
-            >
-              Coffee<span className="text-amber-400">Verse</span>
+            <Link to="/" className="inline-block focus:outline-none">
+              <BrandLogo
+                variant="horizontal"
+                tone="light"
+                size="md"
+                subtitle="Specialty Roastery & AI Barista"
+              />
             </Link>
-            <p className="text-stone-400 text-sm leading-relaxed max-w-sm">
+            <p className="text-[#E5C99B]/75 text-sm leading-relaxed max-w-sm">
               Roastery kopi spesialti Indonesia yang menghadirkan kurasi single origin segar dari
               petani Nusantara, disangrai presisi untuk setiap cangkir harian Anda.
             </p>
@@ -126,13 +129,13 @@ export const Footer: React.FC = () => {
             {subSuccess && (
               <p className="flex items-center gap-1.5 text-emerald-400 text-xs pt-1">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                Terdaftar ke buletin CoffeeVerse.
+                Terdaftar ke buletin CoffeeVerse Elite.
               </p>
             )}
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#E5C99B]/60">
           <p>Pembayaran QRIS, Transfer Bank, GoPay, ShopeePay & Kartu</p>
           <p>© 2026 CoffeeVerse Elite Roastery</p>
         </div>

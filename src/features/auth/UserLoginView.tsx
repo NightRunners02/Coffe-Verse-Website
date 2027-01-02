@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import { BrandLogo } from "../../components/brand";
 import loginEditorialImg from "../../assets/images/login_coffee_editorial_1798456580487.jpg";
 
 export const UserLoginView: React.FC = () => {
@@ -97,11 +98,15 @@ export const UserLoginView: React.FC = () => {
           alt="Sajian specialty latte dan pastry pagi CoffeeVerse"
           className="w-full h-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/35 to-stone-950/15" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#21140F]/95 via-[#21140F]/45 to-[#21140F]/20" />
 
-        <div className="absolute inset-x-0 bottom-0 p-12 space-y-4 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
-            CoffeeVerse Membership
+        <div className="absolute top-10 left-12">
+          <BrandLogo variant="horizontal" tone="light" size="md" />
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 p-12 space-y-4 text-[#F5EBDD]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E5C99B]">
+            CoffeeVerse Elite Membership
           </p>
           <h2 className="font-display text-4xl font-semibold leading-tight tracking-tight max-w-md">
             Setiap seduhan dimulai dari kurasi yang tenang.
@@ -125,7 +130,10 @@ export const UserLoginView: React.FC = () => {
             Kembali ke Beranda
           </button>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2.5">
+            <div className="lg:hidden">
+              <BrandLogo variant="horizontal" tone="auto" size="sm" />
+            </div>
             <h1 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-100 tracking-tight">
               {isRegisterMode ? "Buat Akun Baru" : "Selamat Datang Kembali"}
             </h1>

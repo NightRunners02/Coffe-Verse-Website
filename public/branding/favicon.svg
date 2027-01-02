@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#21140F"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#C89B5C" stroke-opacity="0.35" stroke-width="1.5"/>
+  <!-- Bold simplified cup silhouette for crisp 16x16 / 32x32 / 48x48 rendering -->
+  <path d="M18 28 H42 V36 C42 43 36.5 48 30 48 C23.5 48 18 43 18 36 V28 Z" fill="#F5EBDD"/>
+  <!-- Handle -->
+  <path d="M42 30 H45 C47.8 30 50 32.2 50 35 C50 37.8 47.8 40 45 40 H41.5" stroke="#F5EBDD" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Saucer -->
+  <path d="M15 52 C22 55 38 55 45 52" stroke="#C89B5C" stroke-width="3" stroke-linecap="round"/>
+  <!-- Bold Cosmic Orbit Ring -->
+  <path d="M53 26 C51 37 33 47 14 44 C10 43 8.5 40 9.5 36" stroke="#C89B5C" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="50" cy="21" r="2.6" fill="#E5C99B"/>
+  <!-- Steam & Polar Star -->
+  <path d="M30 24 C30 20 26 19 27.5 15 C28.5 12 31 12 31 9" stroke="#C89B5C" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M31 6 L32.6 10.4 L37 12 L32.6 13.6 L31 18 L29.4 13.6 L25 12 L29.4 10.4 Z" fill="#E5C99B"/>
+</svg>

@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import type { Role } from "../types";
+import { BrandLoadingScreen } from "../components/brand";
 
 interface ProtectedRouteProps {
   allowedRoles?: Role[];
@@ -17,14 +18,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (!authReady) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
-            Memeriksa sesi akun...
-          </p>
-        </div>
-      </div>
+      <BrandLoadingScreen
+        message="Memeriksa sesi akun CoffeeVerse Elite..."
+        fullHeight={false}
+      />
     );
   }
 

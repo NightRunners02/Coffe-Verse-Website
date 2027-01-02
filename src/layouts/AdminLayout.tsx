@@ -16,7 +16,6 @@ import {
   Store,
   BookOpen,
   Activity,
-  ShieldCheck,
   ExternalLink,
   LogOut,
   Menu,
@@ -27,6 +26,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useApp } from "../context/AppContext";
+import { BrandLogo } from "../components/brand";
 
 interface AdminNavGroup {
   label: string;
@@ -126,21 +126,11 @@ export const AdminLayout: React.FC = () => {
     .slice(1); // drop "admin"
 
   const renderSidebarContent = (onNavigate?: () => void) => (
-    <div className="flex flex-col h-full bg-stone-950 text-stone-200">
+    <div className="flex flex-col h-full bg-[#21140F] text-[#F5EBDD]">
       {/* Brand */}
-      <div className="h-16 px-5 border-b border-stone-800/80 flex items-center justify-between shrink-0">
-        <Link to="/admin/dashboard" onClick={onNavigate} className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-500 text-stone-950 flex items-center justify-center">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <div className="leading-tight">
-            <p className="font-display text-base font-bold text-white tracking-tight">
-              Coffee<span className="text-amber-400">Verse</span>
-            </p>
-            <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
-              Admin Console
-            </p>
-          </div>
+      <div className="h-16 px-4 border-b border-[#C89B5C]/20 flex items-center justify-between shrink-0">
+        <Link to="/admin/dashboard" onClick={onNavigate} className="min-w-0 focus:outline-none">
+          <BrandLogo variant="horizontal" tone="light" size="xs" subtitle="Admin Console" />
         </Link>
         {onNavigate && (
           <button

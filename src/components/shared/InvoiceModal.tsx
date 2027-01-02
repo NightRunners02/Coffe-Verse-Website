@@ -1,6 +1,7 @@
 import React from "react";
 import { Printer, X, MapPin, Phone, CheckCircle2, Award } from "lucide-react";
 import { Order } from "../../types";
+import { BrandLogo } from "../brand";
 
 interface InvoiceModalProps {
   order: Order;
@@ -63,13 +64,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <div id="printable-invoice-area" className="p-6 sm:p-10 space-y-8 bg-white text-stone-900">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 border-b border-stone-200 pb-6">
-            <div className="space-y-1.5">
-              <p className="font-display text-2xl font-bold tracking-tight text-stone-900">
-                Coffee<span className="text-amber-700">Verse</span>
-              </p>
-              <p className="text-xs font-medium text-stone-500 uppercase tracking-wider">
-                Specialty Roastery & Boutique Cafe
-              </p>
+            <div className="space-y-2">
+              <BrandLogo
+                variant="horizontal"
+                tone="dark"
+                size="md"
+                subtitle="Specialty Roastery & Boutique Cafe"
+              />
               <p className="text-xs text-stone-600 flex items-center gap-1.5 pt-1">
                 <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                 Jl. Senopati No. 88, Kebayoran Baru, Jakarta Selatan

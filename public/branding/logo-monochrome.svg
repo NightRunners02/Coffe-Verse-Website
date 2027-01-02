@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" fill="none">
+  <g transform="translate(4, 2) scale(0.76)">
+    <path d="M18 76 C12 56, 36 32, 72 30 C94 29, 108 38, 104 54" stroke="#21140F" stroke-width="4" stroke-linecap="round" opacity="0.4"/>
+    <path d="M32 50 H80 V66 C80 80.5 69.5 91 56 91 C42.5 91 32 80.5 32 66 V50 Z" fill="#21140F"/>
+    <path d="M80 55 H86.5 C91.8 55 95.5 58.8 95.5 64 C95.5 69.2 91.8 73 86.5 73 H79" stroke="#21140F" stroke-width="4" stroke-linecap="round"/>
+    <path d="M26 97 C38 103 74 103 86 97" stroke="#21140F" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M104 54 C99 72, 68 89, 34 86 C23 85, 19 81, 18 76" stroke="#21140F" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="96" cy="41" r="4.2" fill="#21140F"/>
+    <path d="M56 44 C56 36, 48 33, 50 25 C51.5 19, 57 17, 57 12" stroke="#21140F" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M57 5 L59.4 10.8 L65 13 L59.4 15.2 L57 21 L54.6 15.2 L49 13 L54.6 10.8 Z" fill="#21140F"/>
+  </g>
+  <text x="108" y="54" font-family="Fraunces, Georgia, serif" font-size="29" font-weight="700" fill="#21140F" letter-spacing="-0.4">
+    CoffeeVerse
+    <tspan font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2.5"> ELITE</tspan>
+  </text>
+</svg>

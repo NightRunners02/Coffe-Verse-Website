@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { AnimatePresence, motion } from "motion/react";
+import { BrandLogo } from "../brand";
 
 const NAV_LINKS: { to: string; label: string; end?: boolean }[] = [
   { to: "/", label: "Beranda", end: true },
@@ -55,13 +56,14 @@ export const Header: React.FC = () => {
   return (
     <header className="sticky top-0 z-50 bg-[#FAF9F6]/90 dark:bg-stone-950/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Zone 1: Brand Wordmark */}
+        {/* Zone 1: Brand Identity */}
         <Link
           to="/"
           onClick={closeMenus}
-          className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0 focus:outline-none"
+          className="whitespace-nowrap shrink-0 focus:outline-none"
+          aria-label="CoffeeVerse Elite — Beranda"
         >
-          Coffee<span className="text-amber-700 dark:text-amber-400">Verse</span>
+          <BrandLogo variant="horizontal" tone="auto" size="sm" />
         </Link>
 
         {/* Zone 2: Desktop Navigation */}

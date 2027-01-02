@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ShieldCheck, Lock, Mail, ArrowRight, ArrowLeft, Coffee } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import { BrandLogo } from "../../components/brand";
 import flagshipCafeImg from "../../assets/images/flagship_cafe_space_1798456583488.jpg";
 
 export const AdminLoginView: React.FC = () => {
@@ -62,21 +63,30 @@ export const AdminLoginView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] grid grid-cols-1 lg:grid-cols-12 bg-stone-950 text-stone-100">
+    <div className="min-h-[calc(100vh-64px)] grid grid-cols-1 lg:grid-cols-12 bg-[#21140F] text-[#F5EBDD]">
       {/* Left Architectural Roastery Visual */}
-      <div className="relative hidden lg:flex lg:col-span-6 overflow-hidden bg-stone-900">
+      <div className="relative hidden lg:flex lg:col-span-6 overflow-hidden bg-[#180E0A]">
         <img
           src={flagshipCafeImg}
-          alt="Ruang flagship roastery CoffeeVerse"
+          alt="Ruang flagship roastery CoffeeVerse Elite"
           className="w-full h-full object-cover object-center opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/55 to-stone-950/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#21140F] via-[#21140F]/55 to-[#21140F]/25" />
+
+        <div className="absolute top-10 left-12">
+          <BrandLogo
+            variant="horizontal"
+            tone="light"
+            size="md"
+            subtitle="Roastery Operations"
+          />
+        </div>
 
         <div className="absolute inset-x-0 bottom-0 p-12 space-y-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C89B5C]">
             Manajemen Roastery & CMS
           </p>
-          <h2 className="font-display text-4xl font-semibold text-white leading-tight max-w-md">
+          <h2 className="font-display text-4xl font-semibold text-[#F5EBDD] leading-tight max-w-md">
             Satu ruang kerja untuk katalog, artikel, dan operasional gerai.
           </h2>
           <p className="text-sm text-stone-300 max-w-md leading-relaxed">
@@ -98,13 +108,14 @@ export const AdminLoginView: React.FC = () => {
             Kembali ke Website
           </button>
 
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-400">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C89B5C]">
+              <BrandLogo variant="symbol" tone="light" size="xs" />
               <ShieldCheck className="w-3.5 h-3.5" />
               Portal Pengelola
             </div>
-            <h1 className="font-display text-3xl font-semibold text-white tracking-tight">
-              Masuk Admin CoffeeVerse
+            <h1 className="font-display text-3xl font-semibold text-[#F5EBDD] tracking-tight">
+              Masuk Admin CoffeeVerse Elite
             </h1>
             <p className="text-sm text-stone-400">
               Gunakan akun Google Admin yang terverifikasi untuk mengelola database Firestore secara

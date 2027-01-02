@@ -60,6 +60,7 @@ import {
   DashboardChartSkeleton,
 } from "../../components/common/SkeletonLoaders";
 import { InvoiceModal } from "../../components/shared/InvoiceModal";
+import { BrandLogo } from "../../components/brand";
 import { AdminRatingsPanel } from "../ratings/AdminRatingsPanel";
 import { BOOTSTRAP_ADMIN_EMAIL } from "../../lib/firebase";
 import { MOCK_SYSTEM_LOGS } from "../../data/mockData";
@@ -785,14 +786,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header (hidden when embedded in AdminLayout) */}
       {!embeddedInLayout && (
-      <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl">
+      <div className="bg-[#21140F] border border-[#C89B5C]/30 rounded-3xl p-6 sm:p-8 text-[#F5EBDD] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl">
         <div>
-          <div className="flex items-center gap-2 text-amber-400 font-mono text-xs font-bold mb-1">
-            <ShieldCheck className="w-4 h-4" />
-            <span>PORTAL DIREKSI & ADMINISTRATOR COFFEEVERSE</span>
+          <div className="flex items-center gap-2 text-[#E5C99B] font-mono text-xs font-bold mb-1.5">
+            <BrandLogo variant="symbol" tone="light" size="xs" />
+            <span>PORTAL DIREKSI & ADMINISTRATOR COFFEEVERSE ELITE</span>
           </div>
           <h1 className="text-2xl font-black font-display">Dashboard Operations Manager</h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-[#E5C99B]/70 mt-1">
             Kelola inventaris roastery, penjualan harian, pesanan real-time, dan log aktivitas sistem.
           </p>
         </div>
